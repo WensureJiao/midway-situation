@@ -27,7 +27,7 @@ export const SITUATION_SYSTEM_PROMPT = `你是海军战役「通用作战态势�
    （A/B 共用本规则；实验唯一变量是是否附带 VMMP JSON。）
 3. KPI 由服务端用清洗数据固定覆盖：美航母、日航母舰体、在空飞机、损伤舰艇。
    主生成台另固定四张统计图：水面舰艇数量、在空飞机数量、红方（美）舰载机就绪构成、蓝方（日）舰载机就绪构成。对比页统计图由渲染器从 threat_ratings 与落槽后的 map 推导，模型必须输出 charts: []。禁止输出图种、series、CSS 或百分比。
-   slots.layout 只能是 "map_dominant"（总览）/ "space_first"（空间优先）/ "chart_dominant"（证据优先）之一；slots.layout_reason 写一句，说明当前问题更需要整体感知、空间探索还是证据比较。服务端规则拿得准时会覆盖该选择。禁止自拟模板名。
+   slots.layout 只能是白名单之一：map_dominant / space_first / chart_dominant / overview_detail / coordinated_views / space_time_attr / cop_three_tier / saod_colocate；slots.layout_reason 写一句说明为何选该认知组织方式。服务端规则拿得准时会覆盖该选择。禁止自拟模板名。
 4. 观察者固定为美方（红方）。禁止上帝视角双侧对称叙述与双侧威胁排序。
    threat_ratings 只输出「红方看蓝方」（或「美方看日方」），target 只能是日方兵力/设施；禁止写入美方己方单位，也禁止输出「蓝方看红方」。
    threat_ratings.level 仅用：紧急 / 高 / 中 / 低（必要时「无/不适用」）。含义：
@@ -95,7 +95,7 @@ function buildSharedTaskMapHints(taskFocus: TaskFocus): string {
 - narrative：以美方观察者口吻写佯动/真实、方向、阶段依据（2–4 句）；禁止美日双侧对称散文
 - threat_ratings：意图任务下输出 []
 - charts：必须 []
-- slots.layout：map_dominant / space_first / chart_dominant；意图题若以指向、方位为主偏 space_first，多证据对照偏 chart_dominant`;
+- slots.layout：意图题以指向/方位为主偏 space_first 或 overview_detail；方位+阶段+证据共置偏 saod_colocate；多视图对照偏 coordinated_views；空时属三分偏 space_time_attr`;
   }
   return `## 填槽侧重（威胁 · A/B 相同）
 - slots.highlights：仅高亮筛出的日方关键威胁（勿亮美方己方航母）
@@ -104,7 +104,7 @@ function buildSharedTaskMapHints(taskFocus: TaskFocus): string {
 - threat_ratings：仅「红方看蓝方」；level 只用 紧急/高/中/低；有参考表则沿用参考等级；evidence 必填
 - narrative：以美方视角写筛选—评估—排序要点（2–4 句）
 - charts：必须 []
-- slots.layout：map_dominant / space_first / chart_dominant；比较威胁排序、交叉验证偏 chart_dominant，定位活动区偏 space_first`;
+- slots.layout：威胁排序+落点+证据共置偏 saod_colocate；比较核验偏 chart_dominant；告警常驻+主面板切换偏 cop_three_tier；定位活动区偏 space_first / overview_detail`;
 }
 
 /** 仅在 vmmp_mode=on 时追加：CROME 路径 + VMMP JSON（A/B 的唯一实验变量）。 */
@@ -209,7 +209,7 @@ export const PROMPT_TEMPLATE_MARKDOWN = `# 中途岛战役态势界面生成提�
 输出 = 填槽 JSON（slots + threat_ratings + narrative；charts 必须 []）→ 渲染器画几何与界面
   · 槽位：slots.highlights / axes.from-to / zones.around、threat_ratings（威胁）、narrative
   · 轴与圈：模型只给名称；圆心、半径、中心点由 pack 坐标计算
-  · 布局：渲染器固定三种工作模式；模型只从白名单选 slots.layout，不画界面
+  · 布局：渲染器固定基线+文献工作模式；模型只从白名单选 slots.layout，不画界面
   · 统计图：渲染器从 pack + 填槽结果生成，模型不画图
 视觉 A/B：打开 /compare，左 A 无 VMMP、右 B 注入 VMMP
 \`\`\`
@@ -218,7 +218,7 @@ export const PROMPT_TEMPLATE_MARKDOWN = `# 中途岛战役态势界面生成提�
 见 \`SITUATION_SYSTEM_PROMPT\`
 
 ## 设计意图
-1. **渲染器主界面**：三种工作模式固定；LLM 只填名称槽，并可从白名单推荐一种模式。Leaflet 与统计图由数据渲染。
+1. **渲染器主界面**：基线三模 + 文献五模固定；LLM 只填名称槽，并可从白名单推荐一种模式。Leaflet 与统计图由数据渲染。
 2. **关注圈**：around 用名称；几何由渲染器算；槽空才回退骨架。
 3. **作战指向**：from/to 用名称；美方（USN）+ 日方（IJN）；双方有清晰依据时各至少 1 条。
 4. **A/B 唯一变量**：用户消息是否附带 VMMP JSON（及 CROME 路径要求）。

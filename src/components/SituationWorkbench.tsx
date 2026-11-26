@@ -201,6 +201,12 @@ export function SituationWorkbench() {
 
           <div className="ml-auto flex flex-wrap items-center gap-1.5">
             <Link
+              href="/library"
+              className="rounded px-2 py-0.5 text-[11px] ring-1 ring-[var(--line)] hover:bg-[var(--panel-2)]"
+            >
+              图表库
+            </Link>
+            <Link
               href="/compare"
               className="inline-flex items-center gap-1 rounded bg-[var(--accent)] px-2 py-0.5 text-[11px] font-medium text-[var(--accent-fg)] hover:opacity-90"
             >

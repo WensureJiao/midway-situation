@@ -374,6 +374,8 @@ const CARD_QUESTION: Record<string, string> = {
   "cmp-alt-bands": "美日在空兵力的高度带分布",
   "cmp-highlight-range": "高亮实体相对中途岛的距离",
   "cmp-heading": "舰首航向与作战轴的对准程度",
+  "lib-axis-island-align": "作战轴相对岛向偏差",
+  "lib-axis-island-align-radar": "作战轴相对岛向偏差",
   "cmp-urgent-near": "高威胁且近岛目标分布",
   "cmp-threat-evidence": "威胁评级的证据充分度",
 };
@@ -538,6 +540,58 @@ export function chartInsight(chart: ChartSpec): string {
     if (ij[0]) return `日方 ${fmt(ij[0])}`;
     return "暂无作战指向关系";
   }
+  if (
+    chart.id === "lib-axis-island-align" ||
+    chart.id === "lib-axis-island-align-radar"
+  ) {
+    if (chart.type === "hbar") {
+      const near = [...s]
+        .filter((r) => r.name && !/（无/.test(r.name))
+        .sort((a, b) => Number(a.value) - Number(b.value))[0];
+      if (!near) return "无作战轴可对岛";
+      const off = Math.round(Number(near.value) || 0);
+      const tag = near.side === "IJN" ? "日" : "美";
+      return off <= 22
+        ? `${tag}${shortName(near.name, 8)} 对准岛（偏 ${off}°）`
+        : `${tag}${shortName(near.name, 8)} 偏岛 ${off}°`;
+    }
+    const axes = s.filter((r) => r.group === "作战轴" && Number(r.x) >= 0);
+    const fmt = (side: "USN" | "IJN") => {
+      const ax = axes.find((r) => r.side === side);
+      const peak = peakRow(
+        s,
+        (r) =>
+          r.side === side &&
+          r.group !== "作战轴" &&
+          !/（无/.test(r.name),
+      );
+      if (!ax) return null;
+      const tag = side === "USN" ? "美" : "日";
+      if (!peak) return `${tag}${shortName(ax.name, 8)}`;
+      const deg: Record<string, number> = {
+        N: 0,
+        NE: 45,
+        E: 90,
+        SE: 135,
+        S: 180,
+        SW: 225,
+        W: 270,
+        NW: 315,
+      };
+      const island = deg[peak.name];
+      if (island == null) return `${tag}${shortName(ax.name, 8)}`;
+      let d = Math.abs(island - Number(ax.x));
+      d = d > 180 ? 360 - d : d;
+      const off = Math.round(d);
+      return off <= 22
+        ? `${tag}对准岛 ${shortName(ax.name, 8)}`
+        : `${tag}偏岛 ${off}°`;
+    };
+    const us = fmt("USN");
+    const ij = fmt("IJN");
+    if (us && ij) return `${us} · ${ij}`;
+    return us || ij || "无轴对岛对照";
+  }
   if (chart.id === "cmp-heading") {
     if (chart.type === "hbar") {
       const near = [...s]
@@ -685,9 +739,15 @@ export function ChartCard({
     }
     return peakValue > 0 && n >= peakValue * 0.98;
   };
+  const chartFamily = (chart.id || "").replace(
+    /-(radar|scatter|hbar|bar|area|line|strip)$/i,
+    "",
+  );
   const forceWedges: RoseWedge[] | null =
     chart.type === "radar" &&
-    (chart.id === "cmp-force-bearing" || chart.id === "cmp-heading")
+    (chartFamily === "cmp-force-bearing" ||
+      chartFamily === "cmp-heading" ||
+      chartFamily === "lib-axis-island-align")
       ? FORCE_ROSE_SECTORS.map((name) => ({
           name,
           us: Number(
@@ -700,11 +760,18 @@ export function ChartCard({
       : null;
   const intentArrows: RoseArrow[] | null =
     chart.type === "radar" &&
-    (chart.id === "cmp-intent-axes" || chart.id === "cmp-heading")
+    (chartFamily === "cmp-intent-axes" ||
+      chartFamily === "cmp-heading" ||
+      chartFamily === "lib-axis-island-align")
       ? data
           .filter((s) => {
             if (!s.name || /（无/.test(s.name)) return false;
-            if (chart.id === "cmp-heading") return s.group === "作战轴";
+            if (
+              chartFamily === "cmp-heading" ||
+              chartFamily === "lib-axis-island-align"
+            ) {
+              return s.group === "作战轴";
+            }
             return (Number(s.value) || Number(s.y) || 0) > 0;
           })
           .map((s) => ({

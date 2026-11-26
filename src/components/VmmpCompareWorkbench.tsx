@@ -328,6 +328,12 @@ export function VmmpCompareWorkbench() {
 
           <div className="ml-auto flex items-center gap-1.5">
             <Link
+              href="/library"
+              className="rounded px-2 py-0.5 text-[11px] ring-1 ring-[var(--line)] hover:bg-[var(--panel-2)]"
+            >
+              图表库
+            </Link>
+            <Link
               href="/"
               className="rounded px-2 py-0.5 text-[11px] ring-1 ring-[var(--line)] hover:bg-[var(--panel-2)]"
             >

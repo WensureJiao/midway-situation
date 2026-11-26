@@ -2008,7 +2008,8 @@ export function extensionDataFitness(chart: ChartSpec): number {
   return clamp(n * 12);
 }
 
-function chartAsType(chart: ChartSpec, type: ChartType): ChartSpec {
+/** 同一数据槽换图种时改 type / series / 说明，供选图与图表库共用 */
+export function chartAsType(chart: ChartSpec, type: ChartType): ChartSpec {
   if (chart.type === type) return chart;
   if (chart.id === "cmp-hunt-range" && (type === "bar" || type === "hbar")) {
     return {
@@ -2028,6 +2029,7 @@ function chartAsType(chart: ChartSpec, type: ChartType): ChartSpec {
     };
   }
   if (chart.id === "cmp-intent-axes" && type === "radar") {
+    // 仍用方位°×海里序列；绘图侧按箭头玫瑰读，勿改成兵力玫瑰行列
     return {
       ...chart,
       type,
@@ -2240,7 +2242,187 @@ function buildTaskChartCandidates(
       description: "横轴充分度，纵轴等级；右上=定级且有据",
       series: threatEvidenceScatterSeries(ratings),
     },
+    {
+      id: "cmp-axis-span" as const,
+      type: "hbar" as const,
+      title: "各作战指向的长度如何？",
+      description: "条长=轴线 nm；地图看朝向，条图比谁够得着",
+      series: axisSpanBarSeries(spec),
+    },
+    {
+      id: "cmp-carrier-ready" as const,
+      type: "hbar" as const,
+      title: "各航母就绪舰载机有多少？",
+      description: "条长=就绪架次；地图无此量",
+      series: pack ? carrierReadyBarSeries(pack) : [],
+    },
+    {
+      id: "cmp-threat-triad" as const,
+      type: "heatmap" as const,
+      title: "目标在等级·证据·近岛三维上如何？",
+      description: "行=目标，列=等级/证据/近岛分；分编码避免合成单条",
+      series: pack
+        ? threatTriadHeatSeries(pack, ratings)
+        : threatTriadHeatSeriesFromRatings(ratings),
+    },
   ];
+}
+
+/** 作战轴长度横条 */
+export function axisSpanBarSeries(
+  spec: SituationViewSpec,
+): ChartSpec["series"] {
+  const axes = spec.map?.axes ?? [];
+  const rows: ChartSpec["series"] = [];
+  for (const a of axes) {
+    if (!a.from || !a.to) continue;
+    const { rangeNm } = nmOffsetFrom(
+      a.to[0],
+      a.to[1],
+      a.from[0],
+      a.from[1],
+    );
+    if (rangeNm < 1) continue;
+    const label = (a.label || a.id).trim();
+    rows.push({
+      name: label.length > 16 ? `${label.slice(0, 15)}…` : label,
+      value: Math.round(rangeNm),
+      side: a.side === "IJN" ? "IJN" : "USN",
+      detail: `${label}\n指向长度 ${Math.round(rangeNm)} nm`,
+    });
+  }
+  return rows.length
+    ? rows
+    : [{ name: "（无作战轴）", value: 0, detail: "本侧未画作战指向" }];
+}
+
+/** 各航母就绪舰载机条图 */
+export function carrierReadyBarSeries(pack: SlicePack): ChartSpec["series"] {
+  const rows: ChartSpec["series"] = [];
+  for (const side of ["USN", "IJN"] as const) {
+    for (const u of pack.sides[side].units) {
+      if (u.unit_type !== "Ship") continue;
+      if (!/航空母舰|Carrier|CV/i.test(u.unit_class ?? "")) continue;
+      const ready = u.embarked_ready_count ?? 0;
+      const total = u.embarked_aircraft_count ?? ready;
+      rows.push({
+        name: displayUnitName(u.name, 12),
+        value: ready,
+        side,
+        detail: `${u.name}\n就绪 ${ready} / 舰载 ${total}`,
+      });
+    }
+  }
+  rows.sort((a, b) => Number(b.value) - Number(a.value));
+  return rows.length
+    ? rows
+    : [{ name: "（无航母）", value: 0, detail: "本片无航母单位" }];
+}
+
+function threatLevelScore(level: string): number {
+  const lv = normalizeThreatLevel(level);
+  if (lv === "紧急") return 4;
+  if (lv === "高") return 3;
+  if (lv === "中") return 2;
+  return 1;
+}
+
+/** 无 pack 时仅等级×证据 */
+export function threatTriadHeatSeriesFromRatings(
+  ratings: SituationViewSpec["threat_ratings"],
+): ChartSpec["series"] {
+  const rows: ChartSpec["series"] = [];
+  for (const r of (ratings ?? []).slice(0, 8)) {
+    if (!r.target) continue;
+    const name = r.target.length > 12 ? `${r.target.slice(0, 11)}…` : r.target;
+    const level = threatLevelScore(r.level);
+    const evid = evidenceStrengthScore(r.evidence);
+    rows.push({
+      name: "等级",
+      value: level,
+      group: name,
+      detail: `${r.target}\n等级分 ${level}/4`,
+    });
+    rows.push({
+      name: "证据",
+      value: evid,
+      group: name,
+      detail: `${r.target}\n证据充分度 ${evid}/4`,
+    });
+    rows.push({
+      name: "近岛",
+      value: 0,
+      group: name,
+      detail: `${r.target}\n无坐标，近岛分暂缺`,
+    });
+  }
+  return rows.length
+    ? rows
+    : [
+        {
+          name: "等级",
+          value: 0,
+          group: "（无目标）",
+          detail: "暂无威胁评级",
+        },
+      ];
+}
+
+/** 威胁三维热力：等级 / 证据 / 近岛（近=距岛越近分越高，0–4） */
+export function threatTriadHeatSeries(
+  pack: SlicePack,
+  ratings: SituationViewSpec["threat_ratings"],
+): ChartSpec["series"] {
+  const { points } = forceGeoPoints(pack);
+  const ranges = points.map((p) => p.rangeNm).filter((n) => n > 0.5);
+  const maxR = Math.max(40, ...ranges, 1);
+  const rows: ChartSpec["series"] = [];
+  const seen = new Set<string>();
+  for (const r of ratings ?? []) {
+    if (!r.target) continue;
+    for (const target of expandBundledShipTarget(r.target)) {
+      const g = matchTargetPoint(target, points);
+      const key = g
+        ? displayUnitName(g.unit.name, 12)
+        : target.length > 12
+          ? `${target.slice(0, 11)}…`
+          : target;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const level = threatLevelScore(r.level);
+      const evid = evidenceStrengthScore(r.evidence);
+      const near =
+        g && g.rangeNm > 0.5
+          ? Math.max(0, Math.min(4, Math.round(4 * (1 - g.rangeNm / maxR))))
+          : 0;
+      rows.push({
+        name: "等级",
+        value: level,
+        group: key,
+        side: g?.side,
+        detail: `${key}\n等级 ${normalizeThreatLevel(r.level)}（${level}/4）`,
+      });
+      rows.push({
+        name: "证据",
+        value: evid,
+        group: key,
+        side: g?.side,
+        detail: `${key}\n证据充分度 ${evid}/4`,
+      });
+      rows.push({
+        name: "近岛",
+        value: near,
+        group: key,
+        side: g?.side,
+        detail: g
+          ? `${key}\n距岛 ${g.rangeNm} nm → 近岛分 ${near}/4`
+          : `${key}\n未匹配坐标`,
+      });
+      if (seen.size >= 8) break;
+    }
+    if (seen.size >= 8) break;
+  }
+  return rows.length ? rows : threatTriadHeatSeriesFromRatings(ratings);
 }
 
 /** 本片各扩展槽适切度（供选图对照表） */

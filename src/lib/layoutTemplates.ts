@@ -17,10 +17,16 @@ export const LAYOUT_TEMPLATE_IDS = [
 
 export type LayoutTemplateId = (typeof LAYOUT_TEMPLATE_IDS)[number];
 
-/** 第二阶段再实现：地图+关系图并列；地图+时间轴。 */
+/**
+ * 目录入库、尚未接到顶栏切换的布局 id。
+ * 完整枚举与文献说明见 layoutCatalog.ts。
+ */
 export const FUTURE_LAYOUT_IDS = [
-  "relation_direction",
-  "time_evolution",
+  "brief_strip",
+  "map_timeline",
+  "relation_split",
+  "assessment_board",
+  "matrix_rail",
 ] as const;
 
 export type FutureLayoutId = (typeof FUTURE_LAYOUT_IDS)[number];

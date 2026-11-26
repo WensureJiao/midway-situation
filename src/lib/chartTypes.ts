@@ -66,6 +66,11 @@ export const CHART_TYPE_CATALOG: readonly CatalogEntry[] = [
     label: "流向图",
     use: "作战指向关系（Connection·Proximity）",
   },
+  {
+    type: "schematic",
+    label: "示意小图",
+    use: "岛心几何示意（Position）",
+  },
 ] as const;
 
 export type CatalogChartType = (typeof CHART_TYPE_CATALOG)[number]["type"];
