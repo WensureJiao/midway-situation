@@ -307,24 +307,30 @@ export function VmmpCompareWorkbench() {
             }}
           />
 
-          <div className="flex overflow-hidden rounded text-[11px] ring-1 ring-[var(--line)]">
-            <button
-              type="button"
-              className={`px-2 py-0.5 ${abSide === "A" ? "bg-[var(--panel-3)] font-semibold" : "bg-[var(--panel-2)]"}`}
-              onClick={() => setAbSide("A")}
-              disabled={!specA}
-            >
-              A · 无范式
-            </button>
-            <button
-              type="button"
-              className={`px-2 py-0.5 ${abSide === "B" ? "bg-[var(--panel-3)] font-semibold" : "bg-[var(--panel-2)]"}`}
-              onClick={() => setAbSide("B")}
-              disabled={!specB}
-            >
-              B · 有 VMMP
-            </button>
-          </div>
+          {layoutId !== "ab_compare" ? (
+            <div className="flex overflow-hidden rounded text-[11px] ring-1 ring-[var(--line)]">
+              <button
+                type="button"
+                className={`px-2 py-0.5 ${abSide === "A" ? "bg-[var(--panel-3)] font-semibold" : "bg-[var(--panel-2)]"}`}
+                onClick={() => setAbSide("A")}
+                disabled={!specA}
+              >
+                A · 无范式
+              </button>
+              <button
+                type="button"
+                className={`px-2 py-0.5 ${abSide === "B" ? "bg-[var(--panel-3)] font-semibold" : "bg-[var(--panel-2)]"}`}
+                onClick={() => setAbSide("B")}
+                disabled={!specB}
+              >
+                B · 有 VMMP
+              </button>
+            </div>
+          ) : (
+            <span className="rounded bg-[var(--panel-2)] px-2 py-0.5 text-[11px] text-[var(--muted)] ring-1 ring-[var(--line)]">
+              分组对照 · 双栏并排
+            </span>
+          )}
 
           <div className="ml-auto flex items-center gap-1.5">
             <Link
@@ -375,29 +381,64 @@ export function VmmpCompareWorkbench() {
               ? "正在生成 A/B 态势与推理…"
               : `当前是${taskFocus === "intent" ? "意图研判" : "威胁分析"}。点「生成 A/B」写出这一任务，或切换到已有预存的任务。`}
           </div>
-        ) : (
-          <>
+        ) : layoutId === "ab_compare" ? (
+          <div className="grid min-h-0 flex-1 grid-cols-1 gap-1.5 lg:grid-cols-2">
             <SpatialStudyPanel
               label={
                 taskFocus === "intent"
-                  ? abSide === "A"
-                    ? "意图研判 · A · 无范式"
-                    : "意图研判 · B · 有 VMMP"
-                  : abSide === "A"
-                    ? "威胁分析 · A · 无范式"
-                    : "威胁分析 · B · 有 VMMP"
+                  ? "意图研判 · A · 无范式"
+                  : "威胁分析 · A · 无范式"
               }
-              badge={abSide}
+              badge="A"
               pack={pack}
-              spec={activeSpec}
-              mapKey={`compare-${sliceId}-${taskFocus}-${abSide}-${layoutId}`}
-              layoutId={layoutId}
+              spec={specA}
+              mapKey={`compare-${sliceId}-${taskFocus}-A-pair`}
+              layoutId="map_dominant"
+              chartPeek={2}
               taskFocus={taskFocus}
-              reasoningThreat={activeThreatReason}
-              reasoningIntent={activeIntentReason}
-              richCharts={rich}
+              reasoningThreat={reasonThreatA}
+              reasoningIntent={reasonIntentA}
+              richCharts={false}
             />
-          </>
+            <SpatialStudyPanel
+              label={
+                taskFocus === "intent"
+                  ? "意图研判 · B · 有 VMMP"
+                  : "威胁分析 · B · 有 VMMP"
+              }
+              badge="B"
+              pack={pack}
+              spec={specB}
+              mapKey={`compare-${sliceId}-${taskFocus}-B-pair`}
+              layoutId="map_dominant"
+              chartPeek={2}
+              taskFocus={taskFocus}
+              reasoningThreat={reasonThreatB}
+              reasoningIntent={reasonIntentB}
+              richCharts
+            />
+          </div>
+        ) : (
+          <SpatialStudyPanel
+            label={
+              taskFocus === "intent"
+                ? abSide === "A"
+                  ? "意图研判 · A · 无范式"
+                  : "意图研判 · B · 有 VMMP"
+                : abSide === "A"
+                  ? "威胁分析 · A · 无范式"
+                  : "威胁分析 · B · 有 VMMP"
+            }
+            badge={abSide}
+            pack={pack}
+            spec={activeSpec}
+            mapKey={`compare-${sliceId}-${taskFocus}-${abSide}-${layoutId}`}
+            layoutId={layoutId}
+            taskFocus={taskFocus}
+            reasoningThreat={activeThreatReason}
+            reasoningIntent={activeIntentReason}
+            richCharts={rich}
+          />
         )}
       </main>
     </div>

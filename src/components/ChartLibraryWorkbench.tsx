@@ -10,8 +10,16 @@ import {
   type ChartLibraryEntry,
   type ChartQuestionGroup,
 } from "@/lib/chartLibrary";
+import {
+  CHART_SUBTASK_LABEL,
+  DATA_TOPOLOGY_LABEL,
+  INTERACTION_LABEL,
+  VISUAL_ENCODING_LABEL,
+} from "@/lib/chartTemplateProfile";
+import { selectChartTemplates } from "@/lib/chartTemplateSelect";
 import { chartTypeLabel } from "@/lib/chartTypes";
 import { layoutLibraryByStatus } from "@/lib/layoutCatalog";
+import { SystemLayoutPreview } from "@/components/SystemLayoutPreview";
 import type { SliceIndexItem, SlicePack, TaskFocus } from "@/lib/types";
 import { ArrowLeftRight, Library, MapIcon } from "lucide-react";
 
@@ -27,6 +35,8 @@ function typeChipLabel(type: ChartLibraryEntry["type"], id: string): string {
   ) {
     return "玫瑰";
   }
+  if (id === "lib-action-matrix") return "关系矩阵";
+  if (id === "lib-bearing-alt-heat") return "方位高度热力";
   return chartTypeLabel(type);
 }
 
@@ -37,6 +47,7 @@ export function ChartLibraryWorkbench() {
   const [taskFocus, setTaskFocus] = useState<TaskFocus>("threat");
   const [taskFilter, setTaskFilter] = useState<FilterTask>("all");
   const [pickedId, setPickedId] = useState<string | null>(null);
+  const [pickedLayoutId, setPickedLayoutId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<"charts" | "layouts">("charts");
 
@@ -99,6 +110,22 @@ export function ChartLibraryWorkbench() {
   const displayType = activeChart?.type ?? activeEntry?.type;
 
   const layouts = layoutLibraryByStatus();
+  const activeLayout =
+    layouts.find((L) => L.id === pickedLayoutId) ?? layouts[0] ?? null;
+
+  const selectTrial = useMemo(() => {
+    if (!bundle || !pack || taskFilter === "all" || taskFilter === "force") {
+      return null;
+    }
+    return selectChartTemplates(bundle.entries, {
+      taskFocus: taskFilter,
+      pack,
+      spec: bundle.spec,
+      layoutId: "map_dominant",
+      occupiedDimensions: ["unit-xy"],
+      limit: 5,
+    });
+  }, [bundle, taskFilter, pack]);
 
   return (
     <div className="flex h-dvh min-h-0 flex-col overflow-hidden">
@@ -215,49 +242,144 @@ export function ChartLibraryWorkbench() {
         ) : null}
 
         {tab === "layouts" ? (
-          <div className="min-h-0 flex-1 overflow-auto">
-            <p className="mb-2 text-[11px] text-[var(--muted)]">
-              布局模板库：live 已接入工作模式；catalog 为文献适配入库，供后续匹配选优。
-            </p>
-            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-              {layouts.map((L) => (
-                <article
-                  key={L.id}
-                  className="rounded-lg bg-[var(--panel)] p-3 ring-1 ring-[var(--line)]"
-                >
-                  <div className="mb-1 flex items-center justify-between gap-2">
-                    <h3 className="font-display text-sm text-[var(--ink)]">
-                      {L.labelZh}
-                    </h3>
-                    <span
-                      className={`rounded px-1.5 py-px text-[9px] font-semibold ${
-                        L.status === "live"
-                          ? "bg-[var(--accent)] text-[var(--accent-fg)]"
-                          : "bg-[var(--panel-3)] text-[var(--muted)]"
+          <div className="grid min-h-0 flex-1 grid-cols-1 gap-2 lg:grid-cols-[minmax(240px,320px)_minmax(0,1fr)]">
+            <aside className="flex min-h-0 flex-col overflow-hidden rounded-lg bg-[var(--panel)] ring-1 ring-[var(--line)]">
+              <div className="shrink-0 border-b border-[var(--line)] px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-[var(--muted)]">
+                布局 · {layouts.length}
+                <span className="ml-1 font-normal normal-case tracking-normal">
+                  （已上线 {layouts.filter((L) => L.status === "live").length}）
+                </span>
+              </div>
+              <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto p-1.5">
+                {layouts.map((L) => {
+                  const on = activeLayout?.id === L.id;
+                  const previewId = L.templateId ?? L.id;
+                  return (
+                    <button
+                      key={L.id}
+                      type="button"
+                      onClick={() => setPickedLayoutId(L.id)}
+                      className={`w-full rounded-md px-2 py-1.5 text-left ring-1 transition ${
+                        on
+                          ? "bg-[var(--panel-2)] ring-[var(--accent)]"
+                          : "ring-transparent hover:bg-[var(--panel-2)]"
                       }`}
                     >
-                      {L.status === "live" ? "已上线" : "目录入库"}
-                    </span>
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="truncate text-[12px] font-semibold text-[var(--ink)]">
+                          {L.shortLabel} · {L.labelZh}
+                        </span>
+                        <span
+                          className={`shrink-0 rounded px-1 py-px text-[9px] font-semibold ${
+                            L.status === "live"
+                              ? "bg-[var(--accent)] text-[var(--accent-fg)]"
+                              : "bg-[var(--panel-3)] text-[var(--muted)]"
+                          }`}
+                        >
+                          {L.status === "live" ? "可切换" : "仅预览"}
+                        </span>
+                      </div>
+                      <p className="mt-0.5 line-clamp-2 text-[10px] leading-snug text-[var(--muted)]">
+                        {L.hint}
+                      </p>
+                      <div className="mt-1.5">
+                        <SystemLayoutPreview layoutId={previewId} compact />
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </aside>
+
+            <section className="flex min-h-0 flex-col overflow-hidden rounded-lg bg-[var(--panel)] ring-1 ring-[var(--line)]">
+              {!activeLayout ? (
+                <div className="flex flex-1 items-center justify-center text-sm text-[var(--muted)]">
+                  请选择布局模板
+                </div>
+              ) : (
+                <>
+                  <div className="shrink-0 space-y-1 border-b border-[var(--line)] px-3 py-2">
+                    <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                      <h2 className="font-display text-base text-[var(--ink)]">
+                        {activeLayout.labelZh}
+                      </h2>
+                      <span className="text-[10px] text-[var(--muted)]">
+                        {activeLayout.id}
+                        {activeLayout.status === "live"
+                          ? ` · 工作台可切换 · ${activeLayout.templateId}`
+                          : " · 系统壳风格预览（顶栏尚未可切换）"}
+                      </span>
+                    </div>
+                    <p className="text-[12px] text-[var(--ink)]">
+                      {activeLayout.hint}
+                    </p>
+                    <p className="text-[11px] leading-snug text-[var(--muted)]">
+                      <span className="font-medium text-[var(--accent)]">为何入库</span>
+                      {" · "}
+                      {activeLayout.why}
+                    </p>
+                    <p className="text-[11px] leading-snug text-[var(--muted)]">
+                      <span className="font-medium">文献线索</span>
+                      {" · "}
+                      {activeLayout.literatureNote}
+                    </p>
+                    <p className="text-[11px] text-[var(--muted)]">
+                      任务贴合：
+                      {activeLayout.taskFit
+                        .map((t) =>
+                          t === "both"
+                            ? "威胁/意图"
+                            : t === "threat"
+                              ? "威胁"
+                              : "意图",
+                        )
+                        .join("、")}
+                      {" · 偏好图题："}
+                      {activeLayout.preferredChartTopics.join(" / ") || "—"}
+                    </p>
+                    <div className="space-y-0.5 rounded-md bg-[var(--panel-2)] px-2 py-1.5 text-[10px] leading-snug text-[var(--muted)] ring-1 ring-[var(--line)]">
+                      <p>
+                        <span className="font-medium text-[var(--accent)]">适用</span>
+                        {" · "}
+                        {activeLayout.enableWhen.join("；")}
+                      </p>
+                      <p>
+                        <span className="font-medium text-[#9f1239]">禁用</span>
+                        {" · "}
+                        {activeLayout.disableWhen.join("；")}
+                      </p>
+                    </div>
                   </div>
-                  <p className="text-[11px] leading-snug text-[var(--ink)]">
-                    {L.hint}
-                  </p>
-                  <p className="mt-1.5 text-[10px] leading-snug text-[var(--muted)]">
-                    <span className="font-medium text-[var(--accent)]">为何入库</span>
-                    {" · "}
-                    {L.why}
-                  </p>
-                  <p className="mt-1 text-[10px] leading-snug text-[var(--muted)]">
-                    <span className="font-medium">文献适配</span>
-                    {" · "}
-                    {L.literatureNote}
-                  </p>
-                  <p className="mt-1 text-[10px] text-[var(--muted)]">
-                    偏好图题：{L.preferredChartTopics.join(" / ") || "—"}
-                  </p>
-                </article>
-              ))}
-            </div>
+                  <div className="min-h-0 flex-1 space-y-3 overflow-auto p-3">
+                    <div>
+                      <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--muted)]">
+                        {activeLayout.status === "live"
+                          ? "系统界面缩略（与工作台同壳）"
+                          : "系统壳风格预览（入库意图；顶栏尚未接线）"}
+                      </p>
+                      <SystemLayoutPreview
+                        layoutId={activeLayout.templateId ?? activeLayout.id}
+                      />
+                      <p className="mt-1.5 text-[10px] text-[var(--muted)]">
+                        {activeLayout.status === "live"
+                          ? activeLayout.templateId === "space_first"
+                            ? "分区与 SpatialStudyPanel 一致：全屏地图 + 浮动分析/证据抽屉"
+                            : activeLayout.templateId === "chart_dominant"
+                              ? "分区与 SpatialStudyPanel 一致：证据图卡主区 + 可拉出地图抽屉"
+                              : activeLayout.templateId === "map_balanced"
+                                ? "分区与 SpatialStudyPanel 一致：左地图 · 右栏分析+图卡 · 底栏结论"
+                                : activeLayout.templateId === "ab_compare"
+                                  ? "工作台顶栏选 A/B：对比页左右双栏；本地页同构精简/丰富并排"
+                                  : activeLayout.templateId === "chart_matrix"
+                                    ? "分区与 SpatialStudyPanel 一致：左地图右优先级；选中后完整图卡叠地图底边，焦点上移"
+                                    : "分区与 SpatialStudyPanel 一致：标题 · 地图+右栏 · 底栏证据卡"
+                          : "预览使用与已上线壳相同的地图/面板视觉语言；要顶栏可切需接到 SpatialStudyPanel。"}
+                      </p>
+                    </div>
+                  </div>
+                </>
+              )}
+            </section>
           </div>
         ) : (
           <div className="grid min-h-0 flex-1 grid-cols-1 gap-2 lg:grid-cols-[minmax(260px,340px)_minmax(0,1fr)]">
@@ -289,8 +411,15 @@ export function ChartLibraryWorkbench() {
                           )
                         }
                       >
-                        <div className="truncate text-[12px] font-semibold text-[var(--ink)]">
-                          {g.shortLabel}
+                        <div className="flex items-center gap-1.5">
+                          <div className="min-w-0 flex-1 truncate text-[12px] font-semibold text-[var(--ink)]">
+                            {g.shortLabel}
+                          </div>
+                          {g.variants.some((v) => v.dataReady === false) ? (
+                            <span className="shrink-0 text-[9px] text-[var(--muted)]">
+                              数据不足
+                            </span>
+                          ) : null}
                         </div>
                         <div className="mt-0.5 line-clamp-2 text-[10px] leading-snug text-[var(--muted)]">
                           {g.question}
@@ -352,6 +481,19 @@ export function ChartLibraryWorkbench() {
                     <p className="text-[12px] text-[var(--ink)]">
                       {activeEntry.question}
                     </p>
+                    {activeEntry.dataReady === false ? (
+                      <p className="rounded bg-[var(--panel-2)] px-2 py-1 text-[11px] text-[var(--muted)] ring-1 ring-[var(--line)]">
+                        模板可预览，但不参与最终选图
+                        {activeEntry.dataGateReason
+                          ? ` · ${activeEntry.dataGateReason}`
+                          : ""}
+                      </p>
+                    ) : activeEntry.dataReady === true &&
+                      activeEntry.dataGateReason ? (
+                      <p className="text-[10px] text-[var(--muted)]">
+                        数据门控通过 · {activeEntry.dataGateReason}
+                      </p>
+                    ) : null}
                     {activeGroup && activeGroup.variants.length > 1 ? (
                       <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
                         {activeGroup.variants.map((v) => {
@@ -387,6 +529,76 @@ export function ChartLibraryWorkbench() {
                       {" · "}
                       {activeEntry.encodingNote}
                     </p>
+                    {activeEntry.profile ? (
+                      <div className="mt-1 space-y-1 rounded-md bg-[var(--panel-2)] px-2 py-1.5 text-[10px] leading-snug text-[var(--muted)] ring-1 ring-[var(--line)]">
+                        <p>
+                          <span className="font-medium text-[var(--ink)]">子任务</span>
+                          {" · "}
+                          {activeEntry.profile.subTasks
+                            .map((s) => CHART_SUBTASK_LABEL[s])
+                            .join("、")}
+                        </p>
+                        <p>
+                          <span className="font-medium text-[var(--ink)]">字段要求</span>
+                          {" · "}
+                          {activeEntry.profile.requiredFields.join("；")}
+                        </p>
+                        <p>
+                          <span className="font-medium text-[var(--ink)]">数据拓扑</span>
+                          {" · "}
+                          {activeEntry.profile.dataTopology
+                            .map((t) => DATA_TOPOLOGY_LABEL[t])
+                            .join("、")}
+                          {" · "}
+                          <span className="font-medium text-[var(--ink)]">视觉编码</span>
+                          {" · "}
+                          {activeEntry.profile.visualEncoding
+                            .map((t) => VISUAL_ENCODING_LABEL[t])
+                            .join("、")}
+                        </p>
+                        <p>
+                          <span className="font-medium text-[var(--ink)]">交互</span>
+                          {" · "}
+                          {activeEntry.profile.interactions
+                            .map((t) => INTERACTION_LABEL[t])
+                            .join("、")}
+                        </p>
+                        <p>
+                          <span className="font-medium text-[var(--ink)]">比较编码</span>
+                          {" · "}
+                          {activeEntry.profile.compareMode === "superpose"
+                            ? "叠加（敌我同轴双色）"
+                            : "并置 / 分面"}
+                        </p>
+                        <p>
+                          <span className="font-medium text-[var(--accent)]">适用</span>
+                          {" · "}
+                          {activeEntry.profile.enableWhen.join("；")}
+                        </p>
+                        <p>
+                          <span className="font-medium text-[#9f1239]">禁用</span>
+                          {" · "}
+                          {activeEntry.profile.disableWhen.join("；")}
+                        </p>
+                      </div>
+                    ) : null}
+                    {selectTrial ? (
+                      <div className="mt-1 rounded-md px-2 py-1.5 text-[10px] leading-snug text-[var(--muted)] ring-1 ring-[var(--line)]">
+                        <p className="font-medium text-[var(--ink)]">
+                          四步选图试算（{taskFilter} · 地图已占 unit-xy）
+                        </p>
+                        {selectTrial.trace.map((line) => (
+                          <p key={line}>{line}</p>
+                        ))}
+                        {selectTrial.rejected
+                          .filter((r) => r.id === activeEntry.id)
+                          .map((r) => (
+                            <p key={`${r.step}-${r.reason}`} className="text-[#9f1239]">
+                              本模板被拒于步骤 {r.step}：{r.reason}
+                            </p>
+                          ))}
+                      </div>
+                    ) : null}
                     {activeChart && activeChart.type !== activeEntry.type ? (
                       <p className="text-[11px] text-[#9f1239]">
                         元数据图种与呈现不一致（条目{" "}

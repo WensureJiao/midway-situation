@@ -242,6 +242,39 @@ export function SituationWorkbench() {
           <div className="flex min-h-0 flex-1 items-center justify-center rounded-lg bg-[var(--panel)] text-sm text-[var(--muted)] ring-1 ring-[var(--line)]">
             {loading ? "正在生成态势界面…" : "等待数据…"}
           </div>
+        ) : layoutId === "ab_compare" ? (
+          <div className="grid min-h-0 flex-1 grid-cols-1 gap-1.5 lg:grid-cols-2">
+            <SpatialStudyPanel
+              pack={pack}
+              spec={spec}
+              taskFocus={taskFocus}
+              label={
+                taskFocus === "intent"
+                  ? "意图研判 · A · 精简"
+                  : "威胁分析 · A · 精简"
+              }
+              badge="A"
+              richCharts={false}
+              layoutId="map_dominant"
+              chartPeek={2}
+              mapKey={`main-${sliceId}-${taskFocus}-A`}
+            />
+            <SpatialStudyPanel
+              pack={pack}
+              spec={spec}
+              taskFocus={taskFocus}
+              label={
+                taskFocus === "intent"
+                  ? "意图研判 · B · 丰富"
+                  : "威胁分析 · B · 丰富"
+              }
+              badge="B"
+              richCharts
+              layoutId="map_dominant"
+              chartPeek={2}
+              mapKey={`main-${sliceId}-${taskFocus}-B`}
+            />
+          </div>
         ) : (
           <SpatialStudyPanel
             pack={pack}

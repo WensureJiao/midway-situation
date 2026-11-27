@@ -71,6 +71,11 @@ export const CHART_TYPE_CATALOG: readonly CatalogEntry[] = [
     label: "示意小图",
     use: "岛心几何示意（Position）",
   },
+  {
+    type: "timeline",
+    label: "时间轴",
+    use: "事件先后与目标关联（Continuity·Sequence）",
+  },
 ] as const;
 
 export type CatalogChartType = (typeof CHART_TYPE_CATALOG)[number]["type"];

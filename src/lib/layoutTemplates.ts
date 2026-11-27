@@ -13,6 +13,8 @@ export const LAYOUT_TEMPLATE_IDS = [
   "map_dominant",
   "map_balanced",
   "chart_dominant",
+  "ab_compare",
+  "chart_matrix",
 ] as const;
 
 export type LayoutTemplateId = (typeof LAYOUT_TEMPLATE_IDS)[number];
@@ -31,13 +33,17 @@ export const FUTURE_LAYOUT_IDS = [
 
 export type FutureLayoutId = (typeof FUTURE_LAYOUT_IDS)[number];
 
-export type ChartBand = "bottom" | "sidebar-bottom" | "overlay";
+export type ChartBand = "bottom" | "sidebar-bottom" | "overlay" | "aux";
 export type ChartFlow = "row" | "wrap";
-export type LayoutChrome = "split" | "overlay" | "evidence";
+export type LayoutChrome =
+  | "split"
+  | "overlay"
+  | "evidence"
+  | "ab_pair";
 
 export interface LayoutTemplate {
   id: LayoutTemplateId;
-  letter: "A" | "B" | "C";
+  letter: string;
   labelZh: string;
   shortLabel: string;
   hint: string;
@@ -86,12 +92,12 @@ export const LAYOUT_TEMPLATES: Record<LayoutTemplateId, LayoutTemplate> = {
     letter: "B",
     labelZh: "地图与分析并重",
     shortLabel: "B 并重",
-    hint: "左地图，右栏+图卡竖叠，底栏结论",
+    hint: "左地图，右栏+图卡竖叠（默认两张可见可横滑），底栏结论加粗",
     chrome: "split",
-    shellRows: "grid-rows-[auto_minmax(0,1fr)_minmax(52px,11%)]",
-    mapRailCols: "grid-cols-[minmax(0,1.15fr)_minmax(260px,38%)]",
+    shellRows: "grid-rows-[auto_minmax(0,1fr)_auto]",
+    mapRailCols: "grid-cols-[minmax(0,1fr)_minmax(300px,44%)]",
     chartBand: "sidebar-bottom",
-    chartFlow: "wrap",
+    chartFlow: "row",
     wrapCols: 2,
     footer: "narrative",
   },
@@ -104,6 +110,34 @@ export const LAYOUT_TEMPLATES: Record<LayoutTemplateId, LayoutTemplate> = {
     chrome: "evidence",
     shellRows: "grid-rows-[auto_auto_minmax(0,1fr)]",
     mapRailCols: "grid-cols-[minmax(0,1fr)]",
+    chartBand: "overlay",
+    chartFlow: "wrap",
+    wrapCols: 2,
+    footer: "none",
+  },
+  ab_compare: {
+    id: "ab_compare",
+    letter: "E",
+    labelZh: "分组对照",
+    shortLabel: "A/B",
+    hint: "左右并排 A/B；对比页双栏，本地页提示去对比",
+    chrome: "ab_pair",
+    shellRows: "grid-rows-[auto_minmax(0,1fr)]",
+    mapRailCols: "grid-cols-2",
+    chartBand: "bottom",
+    chartFlow: "row",
+    wrapCols: 3,
+    footer: "none",
+  },
+  chart_matrix: {
+    id: "chart_matrix",
+    letter: "F",
+    labelZh: "图表矩阵",
+    shortLabel: "矩阵",
+    hint: "左地图右优先级；选中后图卡叠在地图底边（完整可读），定位抬升避开主元素",
+    chrome: "split",
+    shellRows: "grid-rows-[auto_minmax(0,1fr)]",
+    mapRailCols: "grid-cols-[minmax(0,1.2fr)_minmax(200px,28%)]",
     chartBand: "overlay",
     chartFlow: "wrap",
     wrapCols: 2,
@@ -123,14 +157,17 @@ export function defaultLayoutId(_taskFocus: TaskFocus): LayoutTemplateId {
   return "map_dominant";
 }
 
-/** 顶栏三种工作模式：总览 / 空间 / 证据。 */
+/** 顶栏可切换工作模式（与 SpatialStudyPanel 真实壳一致）。 */
 export const SWITCHABLE_LAYOUTS: LayoutTemplateId[] = [
   "map_dominant",
+  "map_balanced",
   "space_first",
   "chart_dominant",
+  "ab_compare",
+  "chart_matrix",
 ];
 
-/** 顶栏三种工作模式才允许被推荐 / 手选。 */
+/** 顶栏可切换模式才允许被推荐 / 手选。 */
 export function isSwitchableLayout(value: unknown): value is LayoutTemplateId {
   return (
     typeof value === "string" &&
@@ -146,7 +183,7 @@ export function evidenceGridCols(count: number): 1 | 2 | 3 {
 }
 
 /**
- * 非法 / 预留 D·E → 任务默认。不做连续宽高，只认白名单 id。
+ * 非法 id → 任务默认。不做连续宽高，只认白名单。
  */
 export function resolveLayoutId(
   raw: unknown,

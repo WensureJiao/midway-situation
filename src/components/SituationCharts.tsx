@@ -698,6 +698,25 @@ export function chartInsight(chart: ChartSpec): string {
   return top ? `${shortName(top.name)} 突出` : "";
 }
 
+function hexWithAlpha(color: string, alpha: number): string {
+  if (alpha >= 0.98) return color;
+  const m = /^#([0-9a-f]{6})$/i.exec(String(color || "").trim());
+  if (!m) return color;
+  const n = parseInt(m[1], 16);
+  const r = (n >> 16) & 255;
+  const g = (n >> 8) & 255;
+  const b = n & 255;
+  return `rgba(${r},${g},${b},${alpha})`;
+}
+
+function nameMatchesHighlight(name: string, query?: string | null): boolean {
+  if (!query?.trim()) return true;
+  const q = query.trim().toLowerCase();
+  const n = String(name || "").toLowerCase();
+  if (!n) return false;
+  return n.includes(q) || q.includes(n);
+}
+
 export function ChartCard({
   chart,
   compact = false,
@@ -706,6 +725,7 @@ export function ChartCard({
   fill = false,
   plotOnly = false,
   onSelectName,
+  highlightName,
 }: {
   chart: ChartSpec;
   /** 嵌入研判排版时用更矮的图 */
@@ -720,12 +740,20 @@ export function ChartCard({
   plotOnly?: boolean;
   /** 点条/点/扇区时回传系列名，供地图定位 */
   onSelectName?: (name: string) => void;
+  /** 跨视图刷选：匹配名全亮，其余降透 */
+  highlightName?: string | null;
 }) {
   const series = chart.series ?? [];
-  const data = series.map((s, i) => ({
-    ...s,
-    fill: seriesColor(chart, s.name, s.side, i, s.value, s.group),
-  }));
+  const brushing = Boolean(highlightName?.trim());
+  const data = series.map((s, i) => {
+    const base = seriesColor(chart, s.name, s.side, i, s.value, s.group);
+    const hit = nameMatchesHighlight(s.name, highlightName);
+    return {
+      ...s,
+      fill: brushing && !hit ? hexWithAlpha(base, 0.28) : base,
+      _dimmed: brushing && !hit,
+    };
+  });
   const peakValue = Math.max(0, ...data.map((d) => Number(d.value) || 0));
   const emphasizeLow = RANGE_LOW_IDS.has(chart.id);
   const lowValue = Math.min(
@@ -804,6 +832,9 @@ export function ChartCard({
   const isRadar = type === "radar";
   const isHeat = type === "heatmap";
   const isSankey = type === "sankey";
+  const isTimeline = type === "timeline" || chart.id === "lib-action-timeline";
+  const isMonoHeat =
+    chart.id === "lib-action-matrix" || chart.id === "lib-bearing-alt-heat";
   const isLineLike = type === "line" || type === "multi_line" || type === "area";
   const groupedKeys = isGroupedBar
     ? Array.from(
@@ -835,19 +866,23 @@ export function ChartCard({
             ? 132
             : 240
           : 300
-      : isHeat
-        ? Math.max(compact ? 120 : 160, 28 + new Set(data.map((d) => d.group)).size * 22)
-        : isSankey
-          ? compact
-            ? 160
-            : 200
-          : isGroupedBar
+      : isTimeline
+        ? compact
+          ? 120
+          : 160
+        : isHeat
+          ? Math.max(compact ? 120 : 160, 28 + new Set(data.map((d) => d.group)).size * 22)
+          : isSankey
             ? compact
               ? 160
               : 200
-            : compact
-              ? 132
-              : 200;
+            : isGroupedBar
+              ? compact
+                ? 160
+                : 200
+              : compact
+                ? 132
+                : 200;
   const stroke = "#5b8c5a";
   const scatterData = data.map((s, i) => ({
     ...s,
@@ -858,11 +893,30 @@ export function ChartCard({
     40,
     ...scatterData.map((s) => Number(s.x) || 0),
   );
-  const heatRows = Array.from(
+  const BRG_ZH_ORDER = ["北", "东北", "东", "东南", "南", "西南", "西", "西北"];
+  const ALT_ZH_ORDER = ["高", "中", "低"];
+  const heatRowsRaw = Array.from(
     new Set(data.map((d) => String(d.group ?? "行"))),
   );
-  const heatCols = Array.from(new Set(data.map((d) => String(d.name))));
+  const heatColsRaw = Array.from(new Set(data.map((d) => String(d.name))));
+  const heatRows =
+    chart.id === "lib-bearing-alt-heat"
+      ? ALT_ZH_ORDER.filter((r) => heatRowsRaw.includes(r)).concat(
+          heatRowsRaw.filter((r) => !ALT_ZH_ORDER.includes(r)),
+        )
+      : heatRowsRaw;
+  const heatCols =
+    chart.id === "lib-bearing-alt-heat"
+      ? BRG_ZH_ORDER.filter((c) => heatColsRaw.includes(c)).concat(
+          heatColsRaw.filter((c) => !BRG_ZH_ORDER.includes(c)),
+        )
+      : heatColsRaw;
   const heatMax = Math.max(1, ...data.map((d) => Number(d.value) || 0));
+  const timelinePts = isTimeline
+    ? [...data]
+        .filter((d) => d.name && !/（无/.test(d.name))
+        .sort((a, b) => (Number(a.x) || 0) - (Number(b.x) || 0))
+    : [];
 
   const multiLineKeys = Array.from(
     new Set(
@@ -1885,6 +1939,42 @@ export function ChartCard({
               </RadarChart>
           </ResponsiveContainer>
           )
+        ) : isTimeline ? (
+          <div className="flex h-full flex-col justify-center gap-2 px-2 py-1">
+            {timelinePts.length >= 2 ? (
+              <>
+                <div className="relative mx-2 mt-2 h-3">
+                  <div className="absolute left-0 right-0 top-1/2 h-[3px] -translate-y-1/2 rounded-full bg-[var(--ink)]/55" />
+                  <div className="absolute inset-0 flex justify-between">
+                    {timelinePts.map((p) => (
+                      <div
+                        key={`${p.name}-${p.x}`}
+                        className="relative flex h-3 w-3 items-center justify-center"
+                        title={p.detail ?? p.name}
+                      >
+                        <span className="h-2.5 w-2.5 rounded-full bg-[#3b82a8] ring-2 ring-[var(--panel)]" />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+                <div className="mx-1 flex justify-between gap-1">
+                  {timelinePts.map((p) => (
+                    <div
+                      key={`lbl-${p.name}-${p.x}`}
+                      className="min-w-0 flex-1 text-center text-[10px] leading-tight text-[var(--ink)]"
+                    >
+                      <div className="mx-auto mb-0.5 h-2 w-px bg-[var(--line)]" />
+                      {p.name}
+                    </div>
+                  ))}
+                </div>
+              </>
+            ) : (
+              <p className="text-center text-[11px] text-[var(--muted)]">
+                无可靠事件时间戳，时间轴不参与选图
+              </p>
+            )}
+          </div>
         ) : isHeat ? (
           <div className="flex h-full flex-col gap-1 overflow-auto px-0.5">
             <div
@@ -1914,7 +2004,22 @@ export function ChartCard({
                         String(d.name) === col,
                     );
                     const v = Number(cell?.value) || 0;
-                    const alpha = v <= 0 ? 0.06 : 0.18 + (0.7 * v) / heatMax;
+                    const alpha = isMonoHeat
+                      ? v <= 0
+                        ? 0.08
+                        : chart.id === "lib-action-matrix"
+                          ? 0.82
+                          : 0.2 + (0.7 * v) / heatMax
+                      : v <= 0
+                        ? 0.06
+                        : 0.18 + (0.7 * v) / heatMax;
+                    const fill = isMonoHeat
+                      ? v <= 0
+                        ? "rgba(148,163,184,0.18)"
+                        : `rgba(59,130,168,${alpha})`
+                      : /日|IJN/i.test(row)
+                        ? `rgba(59,130,168,${alpha})`
+                        : `rgba(196,92,74,${alpha})`;
                     return (
                       <div
                         key={`${row}-${col}`}
@@ -1924,11 +2029,7 @@ export function ChartCard({
                             : `${row} · ${col}：${v}`
                         }
                         className="h-5 rounded-sm ring-1 ring-black/5"
-                        style={{
-                          background: /日|IJN/i.test(row)
-                            ? `rgba(59,130,168,${alpha})`
-                            : `rgba(196,92,74,${alpha})`,
-                        }}
+                        style={{ background: fill }}
                       />
                     );
                   })}

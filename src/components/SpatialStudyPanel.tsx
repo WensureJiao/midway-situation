@@ -285,11 +285,13 @@ function SideChartCard({
   chart,
   active,
   onSelectName,
+  highlightName,
   variant = "strip",
 }: {
   chart: ChartSpec;
   active?: boolean;
   onSelectName?: (name: string) => void;
+  highlightName?: string | null;
   variant?: "strip" | "board";
 }) {
   const question = chartQuestion(chart);
@@ -347,6 +349,7 @@ function SideChartCard({
           fill
           plotOnly
           onSelectName={onSelectName}
+          highlightName={highlightName}
         />
       </div>
       {insight ? (
@@ -515,6 +518,8 @@ export function SpatialStudyPanel({
   richCharts = true,
   mapKey,
   layoutId = "map_dominant",
+  /** 底栏/侧栏图卡视口内可见张数；其余横滑。未设则按布局默认 */
+  chartPeek,
 }: {
   pack: SlicePack;
   spec: SituationViewSpec;
@@ -528,6 +533,7 @@ export function SpatialStudyPanel({
   richCharts?: boolean;
   mapKey?: string;
   layoutId?: LayoutTemplateId;
+  chartPeek?: number;
 }) {
   const threatReason = reasoningThreat ?? reasoning;
   const intentReason = reasoningIntent;
@@ -602,20 +608,48 @@ export function SpatialStudyPanel({
   const [analysisOpen, setAnalysisOpen] = useState(false);
   const [evidenceOpen, setEvidenceOpen] = useState(false);
   const [mapOpen, setMapOpen] = useState(false);
+  const [insetOpen, setInsetOpen] = useState(false);
   const traceRef = useRef<HTMLDivElement>(null);
-  const layout = layoutTemplate(layoutId, taskFocus);
+  const layout = layoutTemplate(
+    layoutId === "ab_compare" ? "map_dominant" : layoutId,
+    taskFocus,
+  );
   const overlay = layout.chrome === "overlay";
   const evidenceFirst = layout.chrome === "evidence";
-  const viewInset = useMemo(
-    () =>
-      overlay
-        ? {
-            right: analysisOpen ? 288 : 0,
-            bottom: evidenceOpen ? 244 : 44,
-          }
-        : undefined,
-    [overlay, analysisOpen, evidenceOpen],
+  const balanced = layout.id === "map_balanced";
+  const matrix = layout.id === "chart_matrix";
+  const peekCols = Math.max(
+    1,
+    chartPeek ?? (balanced ? 2 : chartCols),
   );
+  const wideChartStrip = Boolean(chartPeek) || balanced;
+  const highlightQuery = focusLabel.trim() || null;
+  /** 矩阵局部图叠在地图底边；定位抬升主元素，图例紧贴图卡上方 */
+  const matrixInsetH = 300;
+  const matrixInsetGap = 8;
+  const matrixInsetOpenEarly = matrix && insetOpen && Boolean(highlightQuery);
+  const viewInset = useMemo(() => {
+    if (overlay) {
+      return {
+        right: analysisOpen ? 288 : 0,
+        bottom: evidenceOpen ? 244 : 44,
+      };
+    }
+    if (matrixInsetOpenEarly) {
+      // 焦点留在图卡上方区域，略大于图卡高度
+      return { bottom: matrixInsetH + matrixInsetGap + 24, right: 0 };
+    }
+    return undefined;
+  }, [
+    overlay,
+    analysisOpen,
+    evidenceOpen,
+    matrixInsetOpenEarly,
+    matrixInsetH,
+    matrixInsetGap,
+  ]);
+  // 与图卡顶边对齐：图例 bottom = 8 + matrixInsetH，图卡 top = gap + H
+  const legendOffsetBottom = matrixInsetOpenEarly ? matrixInsetH : undefined;
 
   useEffect(() => {
     setTraceOpen(false);
@@ -633,6 +667,15 @@ export function SpatialStudyPanel({
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [evidenceFirst, mapOpen]);
+
+  useEffect(() => {
+    if (!insetOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setInsetOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [insetOpen]);
 
   useEffect(() => {
     if (!traceOpen) return;
@@ -653,6 +696,22 @@ export function SpatialStudyPanel({
 
   const revealMapIfNeeded = () => {
     if (evidenceFirst) setMapOpen(true);
+    // 局部嵌套仅矩阵布局使用
+    if (matrix) setInsetOpen(true);
+  };
+
+  useEffect(() => {
+    if (!matrix) setInsetOpen(false);
+  }, [matrix]);
+
+  const clearHighlight = () => {
+    setFocusKey(null);
+    setFocusLabel("");
+    setFocusCenter(null);
+    setFocusAxis(null);
+    setFocusZone(null);
+    setFocusPoints([]);
+    setInsetOpen(false);
   };
 
   const locate = (
@@ -698,18 +757,18 @@ export function SpatialStudyPanel({
       ...(pack.sides.USN?.units ?? []),
       ...(pack.sides.IJN?.units ?? []),
     ];
-    const points = queries
-      .map((q) => {
-        const at = resolveMapFocus(q, pack, spec);
-        if (!at) return null;
-        const hull = hullsNamedIn(q, units)[0];
-        const short = q.replace(/（[^）]*）/g, "").trim() || q;
-        return { at, label: short, unitName: hull?.name };
-      })
-      .filter(
-        (p): p is { at: [number, number]; label: string; unitName?: string } =>
-          Boolean(p),
-      );
+    const points: {
+      at: [number, number];
+      label: string;
+      unitName?: string;
+    }[] = [];
+    for (const q of queries) {
+      const at = resolveMapFocus(q, pack, spec);
+      if (!at) continue;
+      const hull = hullsNamedIn(q, units)[0];
+      const short = q.replace(/（[^）]*）/g, "").trim() || q;
+      points.push({ at, label: short, unitName: hull?.name });
+    }
     if (!points.length) return;
     setFocusZone(null);
     setFocusAxis(null);
@@ -838,6 +897,10 @@ export function SpatialStudyPanel({
     </>
   );
 
+  const onMapUnitClick = (unitName: string) => {
+    locate(unitName, { key: `map-${unitName}`, color: "#dc2626" });
+  };
+
   const mapEl = (
     <SituationMap
       key={mapKey || `${spec.time_slice}-${taskFocus}`}
@@ -852,8 +915,80 @@ export function SpatialStudyPanel({
       focusPoints={focusPoints}
       markEntities={taskFocus === "intent"}
       viewInset={viewInset}
+      legendOffsetBottom={legendOffsetBottom}
+      highlightQuery={highlightQuery}
+      onUnitClick={onMapUnitClick}
     />
   );
+
+  const pinnedCharts = displayMain.slice(0, 2);
+  const matrixInsetOpen = matrixInsetOpenEarly;
+
+  /** 叠在地图底边：图卡完整可读；图例紧贴其上沿 */
+  const matrixInsetOverlay = matrixInsetOpen ? (
+    <div
+      className="pointer-events-auto absolute inset-x-2 z-[1250] flex flex-col overflow-hidden rounded-md bg-[var(--panel)]/94 shadow-xl ring-1 ring-[var(--line)] backdrop-blur-md"
+      style={{
+        bottom: matrixInsetGap,
+        height: matrixInsetH,
+      }}
+    >
+      <div className="flex shrink-0 items-center gap-2 border-b border-[var(--line)] px-3 py-1.5">
+        <span className="rounded bg-[var(--accent)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--accent-fg)]">
+          局部
+        </span>
+        <span className="min-w-0 flex-1 truncate text-[12px] font-semibold text-[var(--ink)]">
+          {highlightQuery}
+        </span>
+        {priorities
+          .filter(
+            (p) =>
+              p.title.includes(highlightQuery!) ||
+              highlightQuery!.includes(p.title) ||
+              p.locateQuery.includes(highlightQuery!),
+          )
+          .slice(0, 1)
+          .map((p) => (
+            <span
+              key={p.id}
+              className="shrink-0 text-[11px] text-[var(--muted)]"
+            >
+              {p.level ? `${p.level} · ` : ""}
+              {p.title}
+            </span>
+          ))}
+        <button
+          type="button"
+          className="shrink-0 rounded px-1.5 py-0.5 text-[11px] text-[var(--muted)] hover:bg-[var(--panel-3)] hover:text-[var(--ink)]"
+          onClick={() => setInsetOpen(false)}
+        >
+          收起
+        </button>
+        <button
+          type="button"
+          className="shrink-0 rounded px-1.5 py-0.5 text-[11px] text-[var(--muted)] hover:bg-[var(--panel-3)] hover:text-[var(--ink)]"
+          onClick={clearHighlight}
+        >
+          清除
+        </button>
+      </div>
+      <div className="grid min-h-0 flex-1 grid-cols-1 gap-2 overflow-hidden p-2 sm:grid-cols-2">
+        {(pinnedCharts.length ? pinnedCharts : rowCharts.slice(0, 2)).map(
+          (chart) => (
+            <div key={chart.id} className="min-h-0 min-w-0 overflow-hidden">
+              <SideChartCard
+                chart={chart}
+                variant="board"
+                active={activeChartId === chart.id}
+                highlightName={highlightQuery}
+                onSelectName={(name) => locateFromName(name, chart.id)}
+              />
+            </div>
+          ),
+        )}
+      </div>
+    </div>
+  ) : null;
 
   const analysisBody = (
     <>
@@ -918,9 +1053,10 @@ export function SpatialStudyPanel({
     <>
       <div className="chart-h-scroll min-h-0 min-w-0 flex-1 overflow-x-auto overflow-y-hidden">
         <div
-          className="grid h-full min-h-0 min-w-full gap-1.5"
+          className="grid h-full min-h-0 gap-1.5"
           style={{
-            width: `${(rowCharts.length / chartCols) * 100}%`,
+            width: `${(rowCharts.length / peekCols) * 100}%`,
+            minWidth: "100%",
             gridTemplateColumns: `repeat(${rowCharts.length}, minmax(0, 1fr))`,
           }}
         >
@@ -929,17 +1065,20 @@ export function SpatialStudyPanel({
               key={chart.id}
               chart={chart}
               active={activeChartId === chart.id}
+              highlightName={highlightQuery}
               onSelectName={(name) => locateFromName(name, chart.id)}
             />
           ))}
         </div>
       </div>
       <p className="mt-0.5 shrink-0 px-0.5 text-[9px] leading-tight text-[var(--muted)]">
-        {chartOrderCaption(
-          taskFocus,
-          viewSide === "B",
-          extendCharts.length > 0,
-        )}
+        {wideChartStrip
+          ? `横滑看其余图卡 · ${rowCharts.length} 张`
+          : chartOrderCaption(
+              taskFocus,
+              viewSide === "B",
+              extendCharts.length > 0,
+            )}
       </p>
     </>
   ) : (
@@ -973,6 +1112,7 @@ export function SpatialStudyPanel({
             chart={chart}
             variant="board"
             active={activeChartId === chart.id}
+            highlightName={highlightQuery}
             onSelectName={(name) => locateFromName(name, chart.id)}
           />
         ))}
@@ -1217,31 +1357,75 @@ export function SpatialStudyPanel({
     );
   }
 
+  // split：总览 = 底栏图卡；并重 = 右栏图卡竖叠 + 底栏结论；矩阵 = 地图+优先级，选中时图卡叠地图底边
   return (
-    <section className="flex h-full min-h-0 min-w-0 max-w-full flex-1 flex-col overflow-hidden rounded-lg bg-[var(--panel)] ring-1 ring-[var(--line)]">
+    <section className="relative flex h-full min-h-0 min-w-0 max-w-full flex-1 flex-col overflow-hidden rounded-lg bg-[var(--panel)] ring-1 ring-[var(--line)]">
       <div
         className={`grid h-full min-h-full shrink-0 ${
-          taskFocus === "intent"
-            ? "grid-rows-[auto_minmax(0,1fr)_minmax(168px,28%)]"
-            : "grid-rows-[auto_minmax(0,1fr)_minmax(228px,40%)]"
+          balanced
+            ? "grid-rows-[auto_minmax(0,1fr)_auto]"
+            : matrix
+              ? "grid-rows-[auto_minmax(0,1fr)]"
+              : taskFocus === "intent"
+                ? "grid-rows-[auto_minmax(0,1fr)_minmax(168px,28%)]"
+                : "grid-rows-[auto_minmax(0,1fr)_minmax(228px,40%)]"
         }`}
       >
         <div className="relative z-[1100] flex shrink-0 flex-wrap items-baseline gap-x-2 gap-y-0.5 border-b border-[var(--line)] px-3 py-1">
           {titleBar}
+          {balanced || matrix ? (
+            <span className="rounded bg-[var(--panel-3)] px-1.5 py-px text-[9px] font-medium text-[var(--muted)]">
+              {layout.shortLabel}
+            </span>
+          ) : null}
         </div>
 
-        <div className="grid min-h-0 grid-cols-[minmax(0,1fr)_minmax(168px,210px)] overflow-hidden border-b border-[var(--line)]">
+        <div
+          className={`grid min-h-0 overflow-hidden ${
+            balanced || matrix ? "" : "border-b border-[var(--line)]"
+          } ${
+            balanced
+              ? "grid-cols-[minmax(0,1fr)_minmax(300px,44%)]"
+              : matrix
+                ? "grid-cols-[minmax(0,1.2fr)_minmax(200px,28%)]"
+                : "grid-cols-[minmax(0,1fr)_minmax(168px,210px)]"
+          }`}
+        >
           <div className="map-shell relative min-h-0 overflow-hidden border-r border-[var(--line)]">
             {mapEl}
+            {matrixInsetOverlay}
           </div>
-          <aside className="flex min-h-0 flex-col divide-y divide-[var(--line)] bg-[var(--panel-2)]/35">
-            {analysisBody}
-          </aside>
+          {balanced ? (
+            <aside className="flex min-h-0 flex-col overflow-hidden bg-[var(--panel-2)]/35">
+              <div className="flex min-h-0 flex-[1.05] flex-col divide-y divide-[var(--line)] overflow-hidden border-b border-[var(--line)]">
+                {analysisBody}
+              </div>
+              <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden px-1.5 py-1">
+                {evidenceBody}
+              </div>
+            </aside>
+          ) : (
+            <aside className="flex min-h-0 flex-col divide-y divide-[var(--line)] bg-[var(--panel-2)]/35">
+              {analysisBody}
+            </aside>
+          )}
         </div>
 
-        <div className="flex min-h-0 min-w-0 flex-col overflow-hidden px-2 pb-1 pt-1">
-          {evidenceBody}
-        </div>
+        {balanced ? (
+          <div className="flex min-h-0 items-start gap-2.5 border-t-2 border-[var(--accent)] bg-[var(--panel-2)] px-3 py-2.5">
+            <span className="mt-0.5 shrink-0 rounded bg-[var(--accent)] px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-[var(--accent-fg)]">
+              结论
+            </span>
+            <p className="min-w-0 flex-1 text-[12px] font-medium leading-snug text-[var(--ink)] line-clamp-2">
+              {spec.narrative?.trim() ||
+                "（并重壳：底栏结论条；图卡在右栏分析下方）"}
+            </p>
+          </div>
+        ) : matrix ? null : (
+          <div className="flex min-h-0 min-w-0 flex-col overflow-hidden px-2 pb-1 pt-1">
+            {evidenceBody}
+          </div>
+        )}
       </div>
     </section>
   );

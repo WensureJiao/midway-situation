@@ -142,7 +142,7 @@ function FocusCenterFly({
         11,
       );
       map.flyTo(bounds.getCenter(), zoom, { duration: 0.65 });
-      if ((viewInset?.right || viewInset?.bottom) && map.getSize) {
+      if ((viewInset?.right || viewInset?.bottom) && typeof map.getSize === "function") {
         const dx = -Math.round((viewInset?.right ?? 0) / 2);
         const dy = -Math.round((viewInset?.bottom ?? 0) / 2);
         if (dx || dy) {
@@ -650,6 +650,9 @@ export function SituationMap({
   focusPoints,
   markEntities = false,
   viewInset,
+  legendOffsetBottom,
+  highlightQuery,
+  onUnitClick,
 }: {
   pack: SlicePack;
   spec: SituationViewSpec;
@@ -663,6 +666,11 @@ export function SituationMap({
   focusTick?: number;
   /** 浮动抽屉占用的右侧 / 底部像素，定位时避开遮挡 */
   viewInset?: ViewInset;
+  /**
+   * 图例距底边额外抬升（px）。
+   * 不设则跟 viewInset.bottom；矩阵局部图时应设为「图卡高度」，让图例紧贴图卡上方。
+   */
+  legendOffsetBottom?: number;
   /** 意图「定位这条指向」：高亮整段轴线，而不是终点一个钉 */
   focusAxis?: {
     id?: string;
@@ -677,6 +685,10 @@ export function SituationMap({
   focusPoints?: { at: [number, number]; label: string; unitName?: string }[];
   /** 意图页：高亮单位改成「实体」名牌，避免看成威胁金环 */
   markEntities?: boolean;
+  /** 跨视图刷选名（与 focusLabel 可并存；用于降透非选中单位） */
+  highlightQuery?: string | null;
+  /** 点单位回写到面板，驱动列表/图卡联动 */
+  onUnitClick?: (unitName: string) => void;
 }) {
   const mapSpec = spec.map ?? {
     center: [28.21, -177.38] as [number, number],
@@ -696,8 +708,19 @@ export function SituationMap({
     for (const p of focusPoints ?? []) {
       if (p.unitName) names.add(p.unitName);
     }
+    if (focusLabel?.trim()) names.add(focusLabel.trim());
+    if (highlightQuery?.trim()) names.add(highlightQuery.trim());
     return names;
-  }, [highlightNames, focusPoints]);
+  }, [highlightNames, focusPoints, focusLabel, highlightQuery]);
+
+  const brushing = Boolean(highlightQuery?.trim() || focusLabel?.trim());
+  const unitMatches = (name: string) => {
+    if (!brushing) return true;
+    const q = (highlightQuery || focusLabel || "").trim().toLowerCase();
+    const n = name.toLowerCase();
+    if (highlight.has(name)) return true;
+    return n.includes(q) || q.includes(n);
+  };
 
   const units = useMemo(() => {
     const all: CompactUnit[] = [
@@ -715,7 +738,7 @@ export function SituationMap({
     <div className="relative h-full w-full">
       <MapIconLegend
         showEntityTag={markEntities}
-        offsetBottom={viewInset?.bottom ?? 0}
+        offsetBottom={legendOffsetBottom ?? viewInset?.bottom ?? 0}
       />
 
       <MapContainer
@@ -868,7 +891,9 @@ export function SituationMap({
         })}
 
         {units.map((u) => {
-          const hl = highlight.has(u.name);
+          const matched = unitMatches(u.name);
+          const hl = highlight.has(u.name) || (brushing && matched);
+          const dim = brushing && !matched;
           const icon = unitIcon(u, {
             highlight: hl && !markEntities,
             entityTag: hl && markEntities,
@@ -880,14 +905,23 @@ export function SituationMap({
               : /航空母舰/.test(u.unit_class)
                 ? 300
                 : 100;
+          const clickHandlers = onUnitClick
+            ? {
+                click: (e: L.LeafletMouseEvent) => {
+                  L.DomEvent.stopPropagation(e);
+                  onUnitClick(u.name);
+                },
+              }
+            : undefined;
           if (u.unit_type === "Aircraft") {
             return (
               <Marker
                 key={`${u.side}-${u.name}-${u.latitude}`}
                 position={[u.latitude, u.longitude]}
                 icon={icon}
-                opacity={0.95}
+                opacity={dim ? 0.28 : 0.95}
                 zIndexOffset={z}
+                eventHandlers={clickHandlers}
               >
                 <Popup>
                   <div className="text-xs space-y-0.5">
@@ -906,7 +940,9 @@ export function SituationMap({
                 key={`${u.side}-${u.name}`}
                 position={[u.latitude, u.longitude]}
                 icon={icon}
+                opacity={dim ? 0.28 : 1}
                 zIndexOffset={z}
+                eventHandlers={clickHandlers}
               >
                 <Popup>
                   <div className="text-xs">
@@ -922,7 +958,9 @@ export function SituationMap({
               key={`${u.side}-${u.name}`}
               position={[u.latitude, u.longitude]}
               icon={icon}
+              opacity={dim ? 0.28 : 1}
               zIndexOffset={z}
+              eventHandlers={clickHandlers}
             >
               <Popup>
                 <div className="text-xs space-y-0.5">

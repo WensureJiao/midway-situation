@@ -62,6 +62,17 @@ export interface AnalysisTask {
   tie_break_rule?: string;
 }
 
+/** 带可靠时序的行动事件；无 at 则不可驱动时间轴 */
+export interface SituationEvent {
+  id?: string;
+  label: string;
+  /** ISO / epoch ms；必须可解析，禁止用叙事臆造 */
+  at: string | number;
+  target?: string;
+  kind?: string;
+  side?: SideId | string;
+}
+
 export interface SlicePack {
   time_slice: string;
   scenario: string;
@@ -81,6 +92,11 @@ export interface SlicePack {
     threat_context?: string;
     tasks: AnalysisTask[];
   };
+  /**
+   * 可选行动事件表。缺省或无可靠时间戳时，
+   * 「行动事件时间轴」仅作库模板，不参与最终选图。
+   */
+  events?: SituationEvent[];
 }
 
 export interface SliceIndexItem {
@@ -105,7 +121,9 @@ export type ChartType =
   /** 流向：series.name→series.group，value=流量 */
   | "sankey"
   /** 简化小地图：与态势图同框的岛心示意 */
-  | "schematic";
+  | "schematic"
+  /** 行动事件时间轴：series 按 x=时间序，name=事件名 */
+  | "timeline";
 
 export interface ChartSpec {
   id: string;

@@ -13,6 +13,11 @@ import {
   buildFixedCharts,
   generateSituationLocal,
 } from "./localSituation";
+import {
+  buildDefaultProfile,
+  mergeProfile,
+  type ChartTemplateProfile,
+} from "./chartTemplateProfile";
 import { SHARED_CHART_SLOTS } from "./vmmpChartSelect";
 import type {
   ChartSpec,
@@ -27,19 +32,34 @@ import type {
 export type ChartLibrarySource = "situation" | "force" | "extended";
 
 export type ChartLibraryEntry = {
+  /** 模板 ID：系统调用唯一标识 */
   id: string;
   family: string;
   type: ChartType;
+  /** 图表名称 */
   title: string;
   question: string;
   /** 问句级短名（不含图种）；同 family 多变体共用 */
   shortLabel: string;
+  /** 适用任务 */
   tasks: Array<TaskFocus | "force">;
   source: ChartLibrarySource;
   topic: string;
   why: string;
   /** 相对地图是否新编码 */
   encodingNote: string;
+  /**
+   * 统一描述规范：子任务 / 字段要求 / 拓扑 / 编码 / 交互 / 适用·禁用条件。
+   * 供 LLM 与四步选图使用。
+   */
+  profile?: ChartTemplateProfile;
+  /**
+   * 数据门控：模板可预览；false 时不参与最终选图。
+   * 由物化阶段按切片实测写入。
+   */
+  dataReady?: boolean;
+  /** 门控说明（缺数 / 通过原因） */
+  dataGateReason?: string;
 };
 
 /** 一个分析问句 + 其下可选图种（呈现时由选图/LLM 择优） */
@@ -560,7 +580,362 @@ export const NEW_LIBRARY_CHART_META: ChartLibraryEntry[] = [
     why: "与航向对轴同构：瓣=岛向、箭头=作战轴，一眼看美/日是否对准岛",
     encodingNote: "方位玫瑰+轴箭头；与条形同问句、异图种",
   },
+  {
+    id: "lib-action-timeline",
+    family: "lib-action-timeline",
+    type: "timeline",
+    title: "行动事件时间轴",
+    question: "目标起飞、航向变化、接触、攻击等事件的先后顺序如何？",
+    shortLabel: "行动时间轴",
+    tasks: ["intent", "threat"],
+    source: "extended",
+    topic: "action-timeline",
+    why: "补时间顺序维，服务意图研判与威胁演化；无可靠时间戳不参选",
+    encodingNote: "事件序·时间轴；禁止叙事臆造时序",
+    profile: {
+      subTasks: ["threat-evolve", "relation-check", "motion"],
+      requiredFields: ["events.label", "events.at"],
+      dataTopology: ["temporal", "ordering"],
+      visualEncoding: ["position", "shape", "connection"],
+      interactions: ["hover-detail", "click-highlight"],
+      enableWhen: [
+        "存在 ≥2 条带可解析时间戳的行动事件",
+        "任务需要意图研判或威胁演化的先后关系",
+      ],
+      disableWhen: [
+        "无可靠事件时间戳",
+        "仅有阶段叙事而无 events 表（禁止臆造时序）",
+        "事件数 < 2，无法构成先后对照",
+      ],
+      analysisDimension: "action-timeline",
+      layoutFit: {
+        aspect: "wide",
+        minSlotPx: 120,
+        preferLayouts: ["chart_dominant", "map_dominant"],
+        avoidLayouts: ["space_first"],
+      },
+    },
+  },
+  {
+    id: "lib-action-matrix",
+    family: "lib-action-matrix",
+    type: "heatmap",
+    title: "行动关系矩阵",
+    question: "哪些发起方对哪些目标存在已确认的指向关系？",
+    shortLabel: "行动关系矩阵",
+    tasks: ["intent"],
+    source: "extended",
+    topic: "action-matrix",
+    why: "关系密集时补桑基图阅读负担；仅用明确发起—目标记录",
+    encodingNote: "发起×目标矩阵；不可由空间邻近推断",
+    profile: {
+      subTasks: ["relation-check", "direction"],
+      requiredFields: ["map.axes.label(发起→目标)"],
+      dataTopology: ["relation", "grouping"],
+      visualEncoding: ["position", "color", "opacity"],
+      interactions: ["hover-detail", "click-highlight"],
+      enableWhen: [
+        "存在显式「发起方→目标」关系记录",
+        "意图任务需要关系核查或桑基过密时的矩阵补读",
+      ],
+      disableWhen: [
+        "只有舰船坐标、没有关系记录",
+        "不可由空间距离推断行动关系",
+        "关系数 = 0",
+      ],
+      // 与桑基「指向关系」同维竞争：关系密时矩阵胜出，不并排重复
+      analysisDimension: "aim",
+      layoutFit: {
+        aspect: "square",
+        minSlotPx: 160,
+        preferLayouts: ["chart_dominant", "map_dominant"],
+      },
+    },
+  },
+  {
+    id: "lib-bearing-alt-heat",
+    family: "lib-bearing-alt-heat",
+    type: "heatmap",
+    title: "方位—高度分布热力图",
+    question: "在空目标在方位与高度二维上如何集中？",
+    shortLabel: "方位高度热力",
+    tasks: ["threat"],
+    source: "extended",
+    topic: "bearing-alt-heat",
+    why: "方位×高度同视图，发现空中力量集中区与高度层",
+    encodingNote: "方位区间×高度区间计数；非落点散点重复",
+    profile: {
+      subTasks: ["spatial-distrib", "threat-evolve", "direction"],
+      requiredFields: [
+        "units.unit_type=Aircraft",
+        "units.latitude",
+        "units.longitude",
+        "units.altitude_m",
+      ],
+      dataTopology: ["bearing", "hierarchy", "grouping"],
+      visualEncoding: ["position", "color", "opacity"],
+      interactions: ["hover-detail", "click-highlight"],
+      enableWhen: [
+        "有在空目标且含方位与高度",
+        "威胁分析需要空中力量集中区研判",
+      ],
+      disableWhen: [
+        "无在空取样",
+        "仅有平面落点而无高度（与散点信息重复且维度不足）",
+      ],
+      analysisDimension: "bearing-alt",
+      layoutFit: {
+        aspect: "wide",
+        minSlotPx: 150,
+        preferLayouts: ["map_dominant", "chart_dominant"],
+      },
+    },
+  },
 ];
+
+/** 解析 pack.events：仅保留 at 可解析为时间的记录 */
+export function timedSituationEvents(pack: SlicePack): {
+  label: string;
+  t: number;
+  target?: string;
+  kind?: string;
+  side?: string;
+}[] {
+  const raw = pack.events ?? [];
+  const out: {
+    label: string;
+    t: number;
+    target?: string;
+    kind?: string;
+    side?: string;
+  }[] = [];
+  for (const e of raw) {
+    if (!e?.label || e.at == null || e.at === "") continue;
+    const t =
+      typeof e.at === "number" ? e.at : Date.parse(String(e.at));
+    if (!Number.isFinite(t)) continue;
+    out.push({
+      label: e.label.trim(),
+      t,
+      target: e.target,
+      kind: e.kind,
+      side: e.side != null ? String(e.side) : undefined,
+    });
+  }
+  return out.sort((a, b) => a.t - b.t);
+}
+
+/** 仅认标签中显式「发起→目标」的轴线，不当成邻近推断 */
+export function explicitAimLinks(
+  spec: SituationViewSpec,
+): { from: string; to: string; side: "USN" | "IJN"; strength: number; label: string }[] {
+  const rows: {
+    from: string;
+    to: string;
+    side: "USN" | "IJN";
+    strength: number;
+    label: string;
+  }[] = [];
+  for (const a of spec.map?.axes ?? []) {
+    if (!a.from || !a.to) continue;
+    const label = (a.label || a.id).trim();
+    const parts = label.split(/\s*[→\-–>➡]\s*/);
+    if (parts.length < 2) continue;
+    const fromName = parts[0].trim();
+    const toName = parts.slice(1).join("→").trim();
+    if (!fromName || !toName) continue;
+    const northNm = (a.to[0] - a.from[0]) * 60;
+    const eastNm =
+      (a.to[1] - a.from[1]) * 60 * Math.cos((a.from[0] * Math.PI) / 180);
+    const rangeNm = Math.hypot(eastNm, northNm);
+    if (rangeNm < 1) continue;
+    rows.push({
+      from: fromName.length > 10 ? `${fromName.slice(0, 9)}…` : fromName,
+      to: toName.length > 10 ? `${toName.slice(0, 9)}…` : toName,
+      side: a.side === "IJN" ? "IJN" : "USN",
+      strength: Math.round(rangeNm),
+      label,
+    });
+  }
+  return rows;
+}
+
+export function gateActionTimeline(pack: SlicePack): {
+  ready: boolean;
+  reason: string;
+} {
+  const ev = timedSituationEvents(pack);
+  if (ev.length >= 2) {
+    return {
+      ready: true,
+      reason: `有 ${ev.length} 条带时间戳的事件记录`,
+    };
+  }
+  if (ev.length === 1) {
+    return {
+      ready: false,
+      reason: "仅 1 条带时间戳事件，不足以构成先后对照",
+    };
+  }
+  return {
+    ready: false,
+    reason: "无可靠事件时间戳；禁止用阶段叙事臆造时序",
+  };
+}
+
+export function gateActionMatrix(spec: SituationViewSpec): {
+  ready: boolean;
+  reason: string;
+} {
+  const links = explicitAimLinks(spec);
+  if (links.length >= 1) {
+    return {
+      ready: true,
+      reason: `有 ${links.length} 条显式发起→目标关系`,
+    };
+  }
+  return {
+    ready: false,
+    reason: "无显式发起→目标记录；不可由空间距离推断关系",
+  };
+}
+
+export function gateBearingAltHeat(pack: SlicePack): {
+  ready: boolean;
+  reason: string;
+} {
+  const n = [
+    ...(pack.sides.USN?.units ?? []),
+    ...(pack.sides.IJN?.units ?? []),
+  ].filter((u) => u.unit_type === "Aircraft" && (u.altitude_m ?? 0) > 50)
+    .length;
+  if (n >= 1) {
+    return { ready: true, reason: `在空取样 ${n} 架，含方位与高度` };
+  }
+  return {
+    ready: false,
+    reason: "无在空目标的方位/高度取样",
+  };
+}
+
+/** 行动事件时间轴（无可靠时间戳时 series 为空，仅库模板） */
+export function buildActionTimelineChart(pack: SlicePack): ChartSpec {
+  const ev = timedSituationEvents(pack);
+  const series: ChartSpec["series"] = ev.map((e, i) => ({
+    name: e.label.length > 12 ? `${e.label.slice(0, 11)}…` : e.label,
+    value: i + 1,
+    x: e.t,
+    y: 1,
+    side: e.side === "IJN" ? "IJN" : e.side === "USN" ? "USN" : undefined,
+    detail: [
+      e.label,
+      e.target ? `关联目标 ${e.target}` : null,
+      e.kind ? `类型 ${e.kind}` : null,
+      `时间 ${new Date(e.t).toISOString()}`,
+    ]
+      .filter(Boolean)
+      .join("\n"),
+  }));
+  return {
+    id: "lib-action-timeline",
+    type: "timeline",
+    title: "行动事件时间轴",
+    description:
+      series.length >= 2
+        ? "节点=事件，横轴=时间先后；读行动关联与威胁演化"
+        : "需 pack.events 提供可解析时间戳；当前数据不足，不参与选图",
+    series,
+  };
+}
+
+/** 行动关系矩阵：行=发起方，列=目标，值=关系强度(nm)或 0 */
+export function buildActionRelationMatrix(
+  spec: SituationViewSpec,
+): ChartSpec {
+  const links = explicitAimLinks(spec);
+  const froms = [...new Set(links.map((l) => l.from))];
+  const tos = [...new Set(links.map((l) => l.to))];
+  const series: ChartSpec["series"] = [];
+  for (const from of froms) {
+    for (const to of tos) {
+      const hit = links.find((l) => l.from === from && l.to === to);
+      series.push({
+        name: to,
+        group: from,
+        value: hit ? Math.max(1, hit.strength) : 0,
+        side: hit?.side,
+        detail: hit
+          ? `${hit.label}\n已确认指向 · 轴长 ${hit.strength} nm`
+          : `${from} → ${to}\n无已确认指向记录`,
+      });
+    }
+  }
+  return {
+    id: "lib-action-matrix",
+    type: "heatmap",
+    title: "行动关系矩阵",
+    description:
+      links.length > 0
+        ? "行=发起方，列=目标；着色格=已确认指向（非邻近推断）"
+        : "需显式「发起→目标」轴线；当前无可靠关系，不参与选图",
+    series,
+  };
+}
+
+const BRG_ZH = ["北", "东北", "东", "东南", "南", "西南", "西", "西北"] as const;
+const ALT_ZH = [
+  { name: "高", lo: 6000, hi: 1e9 },
+  { name: "中", lo: 3000, hi: 6000 },
+  { name: "低", lo: 50, hi: 3000 },
+] as const;
+
+/** 方位×高度热力：颜色=该格在空架次 */
+export function buildBearingAltHeatChart(pack: SlicePack): ChartSpec {
+  const { lat, lon } = midwayAnchor(pack);
+  const aircraft = [
+    ...(pack.sides.USN?.units ?? []),
+    ...(pack.sides.IJN?.units ?? []),
+  ].filter((u) => u.unit_type === "Aircraft" && (u.altitude_m ?? 0) > 50);
+
+  const counts: Record<string, Record<string, number>> = {};
+  for (const a of ALT_ZH) {
+    counts[a.name] = Object.fromEntries(BRG_ZH.map((b) => [b, 0]));
+  }
+  for (const u of aircraft) {
+    const northNm = (u.latitude - lat) * 60;
+    const eastNm =
+      (u.longitude - lon) * 60 * Math.cos((lat * Math.PI) / 180);
+    const bearing = bearingFromOffset(eastNm, northNm);
+    const sec = BRG_ZH[Math.round(bearing / 45) % 8];
+    const alt = u.altitude_m ?? 0;
+    const band =
+      ALT_ZH.find((b) => alt >= b.lo && alt < b.hi)?.name ?? "高";
+    counts[band][sec] += 1;
+  }
+
+  const series: ChartSpec["series"] = [];
+  for (const a of ALT_ZH) {
+    for (const b of BRG_ZH) {
+      const v = counts[a.name][b];
+      series.push({
+        name: b,
+        group: a.name,
+        value: v,
+        detail: `${a.name} · ${b}：在空 ${v} 架`,
+      });
+    }
+  }
+  return {
+    id: "lib-bearing-alt-heat",
+    type: "heatmap",
+    title: "方位—高度分布热力图",
+    description:
+      aircraft.length > 0
+        ? "横轴方位、纵轴高度；色深=该区在空架次"
+        : "需在空目标的方位与高度；当前无取样，不参与选图",
+    series,
+  };
+}
 
 export function buildNewLibraryCharts(
   pack: SlicePack,
@@ -574,24 +949,89 @@ export function buildNewLibraryCharts(
     buildAirborneClassChart(pack),
     buildAxisIslandAlignChart(pack, spec),
     buildAxisIslandAlignRoseChart(pack, spec),
+    buildActionTimelineChart(pack),
+    buildActionRelationMatrix(spec),
+    buildBearingAltHeatChart(pack),
   ];
+}
+
+export function libraryEntryDataGate(
+  id: string,
+  pack: SlicePack,
+  spec: SituationViewSpec,
+): { ready: boolean; reason: string } | null {
+  if (id === "lib-action-timeline") return gateActionTimeline(pack);
+  if (id === "lib-action-matrix") return gateActionMatrix(spec);
+  if (id === "lib-bearing-alt-heat") return gateBearingAltHeat(pack);
+  return null;
+}
+
+/** 补齐统一描述规范（显式 profile 优先，其余由类型/拓扑推断） */
+export function ensureTemplateProfile(
+  entry: ChartLibraryEntry,
+  extras?: {
+    primaryTopology?: import("./vmmpChartSelect").VisualTopology;
+    topologies?: import("./vmmpChartSelect").VisualTopology[];
+  },
+): ChartLibraryEntry {
+  const base = buildDefaultProfile({
+    type: entry.type,
+    tasks: entry.tasks,
+    topic: entry.topic,
+    primaryTopology: extras?.primaryTopology,
+    topologies: extras?.topologies,
+    question: entry.question,
+    encodingNote: entry.encodingNote,
+  });
+  return {
+    ...entry,
+    profile: mergeProfile(base, entry.profile),
+  };
 }
 
 /** 图种槽元数据 → 库条目（短标签先用 family 基名；同问句后缀在 allChartLibraryEntries 统一加） */
 export function compareSlotLibraryEntries(): ChartLibraryEntry[] {
-  return SHARED_CHART_SLOTS.map((s) => ({
-    id: s.id,
-    family: s.family,
-    type: s.type,
-    title: s.question,
-    question: s.question,
-    shortLabel: s.shortLabel,
-    tasks: s.tasks.length ? s.tasks : (["threat", "intent"] as TaskFocus[]),
-    source: "situation" as const,
-    topic: s.topic,
-    why: s.mapRead,
-    encodingNote: `拓扑 ${s.primaryTopology} · ${typeBadge(s.type)}`,
-  }));
+  return SHARED_CHART_SLOTS.map((s) => {
+    const base = ensureTemplateProfile(
+      {
+        id: s.id,
+        family: s.family,
+        type: s.type,
+        title: s.question,
+        question: s.question,
+        shortLabel: s.shortLabel,
+        tasks: s.tasks.length ? s.tasks : (["threat", "intent"] as TaskFocus[]),
+        source: "situation" as const,
+        topic: s.topic,
+        why: s.mapRead,
+        encodingNote: `拓扑 ${s.primaryTopology} · ${typeBadge(s.type)}`,
+      },
+      {
+        primaryTopology: s.primaryTopology,
+        topologies: s.topologies,
+      },
+    );
+    return {
+      ...base,
+      profile: mergeProfile(base.profile!, {
+        interactions: ["hover-detail", "click-highlight"],
+        enableWhen: [
+          `任务 ${s.tasks.join("/") || "threat/intent"}`,
+          s.mapRead,
+        ],
+        disableWhen: ["必要数据字段缺失", "与已选图 topic 完全重复"],
+        analysisDimension: s.topic,
+        layoutFit: {
+          aspect:
+            s.type === "radar"
+              ? "square"
+              : s.type === "hbar"
+                ? "tall"
+                : "wide",
+        },
+      }),
+    };
+  });
 }
 
 export function forceChartLibraryEntries(): ChartLibraryEntry[] {
@@ -648,7 +1088,7 @@ export function forceChartLibraryEntries(): ChartLibraryEntry[] {
       why: "甲板就绪构成",
       encodingNote: "构成占比 · 饼图",
     },
-  ];
+  ].map((e) => ensureTemplateProfile(e));
 }
 
 export function allChartLibraryEntries(): ChartLibraryEntry[] {
@@ -656,7 +1096,7 @@ export function allChartLibraryEntries(): ChartLibraryEntry[] {
   return [
     ...compareSlotLibraryEntries(),
     ...forceChartLibraryEntries(),
-    ...NEW_LIBRARY_CHART_META,
+    ...NEW_LIBRARY_CHART_META.map((e) => ensureTemplateProfile(e)),
   ];
 }
 
@@ -696,6 +1136,13 @@ export function groupChartLibraryByQuestion(
 /** 列表展示用：同问句多图种时在短名后附类型 */
 export function variantDisplayLabel(entry: ChartLibraryEntry, siblingCount: number): string {
   return withTypeSuffix(entry.shortLabel, entry.type, siblingCount);
+}
+
+/** 最终选图池：未通过数据门控的模板排除 */
+export function selectableLibraryEntries(
+  entries: ChartLibraryEntry[],
+): ChartLibraryEntry[] {
+  return entries.filter((e) => e.dataReady !== false);
 }
 
 /**
@@ -763,15 +1210,21 @@ export function buildChartLibraryBundle(
   chartsById: Map<string, ChartSpec>;
 } {
   const { spec, chartsById } = materializeLibraryCharts(pack, taskFocus);
-  // 用物化结果回写条目 type，防止元数据漂移
+  // 用物化结果回写条目 type，并写入数据门控（模板可预览，未通过不参选）
   const entries = allChartLibraryEntries().map((e) => {
     const c = chartsById.get(e.id);
-    if (!c) return e;
-    return {
+    const gate = libraryEntryDataGate(e.id, pack, spec);
+    const base: ChartLibraryEntry = {
       ...e,
-      type: c.type,
-      title: c.title || e.title,
-      question: e.question || c.title,
+      type: c?.type ?? e.type,
+      title: c?.title || e.title,
+      question: e.question || c?.title || e.title,
+    };
+    if (!gate) return base;
+    return {
+      ...base,
+      dataReady: gate.ready,
+      dataGateReason: gate.reason,
     };
   });
   return {
