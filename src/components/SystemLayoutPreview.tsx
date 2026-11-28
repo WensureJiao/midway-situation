@@ -2,10 +2,14 @@
 
 import {
   LAYOUT_TEMPLATES,
+  abCompareInnerLayout,
+  isAbCompareLayout,
+  isLayoutTemplateId,
+  isMatrixLayout,
+  matrixSplitOf,
   type LayoutTemplateId,
   type FutureLayoutId,
 } from "@/lib/layoutTemplates";
-import { isLayoutTemplateId } from "@/lib/layoutTemplates";
 
 export type LayoutPreviewId = LayoutTemplateId | FutureLayoutId | string;
 
@@ -95,9 +99,12 @@ export function SystemLayoutPreview({
     </div>
   );
 
-  // —— A/B 分组对照（工作台双栏）
-  if (layoutId === "ab_compare") {
-    const side = (tag: "A" | "B", tone: string, accent: string) => (
+  // —— A/B 分组对照族：双栏各嵌同构内壳缩略（与工作台 abCompareInnerLayout 一致）
+  if (isAbCompareLayout(layoutId)) {
+    const innerId = abCompareInnerLayout(layoutId);
+    const innerMeta = LAYOUT_TEMPLATES[innerId];
+    const familyLabel = LAYOUT_TEMPLATES[layoutId].labelZh;
+    const side = (tag: "A" | "B", accent: string) => (
       <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded bg-[var(--panel)] ring-1 ring-[var(--line)]">
         <div
           className="flex shrink-0 items-center justify-between px-1 py-0.5 text-[8px] font-semibold text-white"
@@ -107,28 +114,11 @@ export function SystemLayoutPreview({
             {tag} · {tag === "A" ? "无范式" : "VMMP"}
           </span>
           <span className="rounded bg-white/20 px-1 py-px text-[7px]">
-            {tag === "A" ? "对照" : "范式"}
+            {innerMeta.shortLabel}
           </span>
         </div>
-        <div className="grid min-h-0 flex-1 grid-rows-[1fr_auto] overflow-hidden">
-          <div className="min-h-0 border-b border-[var(--line)]">{mapFill}</div>
-          <div className="shrink-0 space-y-0.5 p-0.5" style={{ background: tone }}>
-            <div className="flex gap-0.5">
-              <div className="flex-1 rounded bg-[var(--panel)] px-0.5 py-0.5 text-center ring-1 ring-[var(--line)]">
-                <div className="text-[8px] font-semibold text-[var(--ink)]">
-                  {tag === "A" ? "3" : "5"}
-                </div>
-                <div className="text-[6px] text-[var(--muted)]">问句卡</div>
-              </div>
-              <div className="flex-1 rounded bg-[var(--panel)] px-0.5 py-0.5 text-center ring-1 ring-[var(--line)]">
-                <div className="text-[8px] font-semibold text-[var(--ink)]">
-                  {tag === "A" ? "总览" : "证据"}
-                </div>
-                <div className="text-[6px] text-[var(--muted)]">壳</div>
-              </div>
-            </div>
-            <div className="h-6 overflow-hidden">{chartStrip(2)}</div>
-          </div>
+        <div className="min-h-0 flex-1 overflow-hidden">
+          <SystemLayoutPreview layoutId={innerId} compact={compact} />
         </div>
       </div>
     );
@@ -136,13 +126,15 @@ export function SystemLayoutPreview({
       <div className={`${shell} flex flex-col bg-[var(--panel-2)]/30 p-0.5`}>
         <div className="mb-0.5 flex shrink-0 items-center justify-between px-1">
           <span className="text-[8px] font-semibold text-[var(--ink)]">
-            分组对照 · A/B
+            {familyLabel}
           </span>
-          <span className="text-[7px] text-[var(--muted)]">同切片 · 同任务</span>
+          <span className="text-[7px] text-[var(--muted)]">
+            同切片 · 内壳 {innerMeta.shortLabel}
+          </span>
         </div>
         <div className="flex min-h-0 flex-1 gap-0.5">
-          {side("A", "rgba(59,130,168,0.12)", "#3b82a8")}
-          {side("B", "rgba(196,92,74,0.12)", "#c45c4a")}
+          {side("A", "#3b82a8")}
+          {side("B", "#c45c4a")}
         </div>
       </div>
     );
@@ -361,6 +353,7 @@ export function SystemLayoutPreview({
   }
 
   if (t.chrome === "overlay") {
+    const spaceFloat = layoutId === "space_float_chart";
     return (
       <div className={`${shell} bg-[#1a2420]`}>
         <div className="absolute inset-0">{mapFill}</div>
@@ -368,7 +361,9 @@ export function SystemLayoutPreview({
           <span className="truncate text-[9px] font-semibold text-[var(--ink)]">
             {t.labelZh}
           </span>
-          <span className="ml-1 text-[8px] text-[var(--muted)]">空间优先</span>
+          <span className="ml-1 text-[8px] text-[var(--muted)]">
+            {spaceFloat ? "浮图 · 可拖拽" : "空间优先"}
+          </span>
         </div>
         {!analysisOpen ? (
           <div className="absolute right-1 top-10 z-10 flex h-16 w-5 flex-col items-center justify-center rounded bg-[var(--panel)]/94 text-[8px] shadow ring-1 ring-black/15">
@@ -389,88 +384,414 @@ export function SystemLayoutPreview({
             <div className="min-h-0 flex-1">{rail}</div>
           </aside>
         )}
-        <div
-          className="absolute z-10 overflow-hidden rounded bg-[var(--panel)]/95 shadow ring-1 ring-black/15"
-          style={{
-            left: 4,
-            right: analysisOpen ? "34%" : 4,
-            bottom: 4,
-            height: evidenceOpen ? "26%" : 22,
-          }}
-        >
-          <div className="flex h-[22px] items-center justify-between px-1.5 text-[8px] text-[var(--ink)]">
-            <span>证据 · 问句卡</span>
-            <span className="text-[var(--muted)]">
-              {evidenceOpen ? "展开" : "收起"}
-            </span>
+        {spaceFloat ? (
+          <>
+            <div className="absolute bottom-2 left-2 z-10 rounded bg-[var(--accent)] px-1.5 py-1 text-[7px] font-semibold text-[var(--accent-fg)] shadow ring-1 ring-black/15">
+              显示图表
+            </div>
+            <div
+              className="absolute z-20 flex w-[42%] flex-col overflow-hidden rounded bg-[var(--panel)]/96 shadow-lg ring-1 ring-black/20"
+              style={{ left: "18%", top: "22%", height: "48%" }}
+            >
+              <div className="flex items-center gap-1 border-b border-[var(--line)] bg-[var(--panel-2)]/80 px-1 py-0.5 text-[7px] text-[var(--muted)]">
+                <span>⋮⋮ 拖拽</span>
+                <span className="min-w-0 flex-1 truncate font-semibold text-[var(--ink)]">
+                  单图浮层
+                </span>
+              </div>
+              <div className="flex gap-0.5 border-b border-[var(--line)] px-1 py-0.5">
+                {["条形", "散点", "雷达"].map((label, i) => (
+                  <span
+                    key={label}
+                    className={`rounded px-1 py-px text-[7px] ${
+                      i === 0
+                        ? "bg-[var(--accent)] text-[var(--accent-fg)]"
+                        : "bg-[var(--panel-2)] text-[var(--muted)]"
+                    }`}
+                  >
+                    {label}
+                  </span>
+                ))}
+              </div>
+              <div className="m-0.5 min-h-0 flex-1 rounded-sm bg-[var(--panel-3)]/80" />
+            </div>
+          </>
+        ) : (
+          <div
+            className="absolute z-10 overflow-hidden rounded bg-[var(--panel)]/95 shadow ring-1 ring-black/15"
+            style={{
+              left: 4,
+              right: analysisOpen ? "34%" : 4,
+              bottom: 4,
+              height: evidenceOpen ? "26%" : 22,
+            }}
+          >
+            <div className="flex h-[22px] items-center justify-between px-1.5 text-[8px] text-[var(--ink)]">
+              <span>证据 · 问句卡</span>
+              <span className="text-[var(--muted)]">
+                {evidenceOpen ? "展开" : "收起"}
+              </span>
+            </div>
+            {evidenceOpen ? (
+              <div className="h-[calc(100%-22px)]">{chartStrip()}</div>
+            ) : null}
           </div>
-          {evidenceOpen ? (
-            <div className="h-[calc(100%-22px)]">{chartStrip()}</div>
-          ) : null}
+        )}
+      </div>
+    );
+  }
+
+  const wideRail =
+    layoutId === "map_balanced" || layoutId === "map_balanced_top";
+  const balancedTop = layoutId === "map_balanced_top";
+  const chartNav = layoutId === "chart_nav";
+  const overviewStack =
+    layoutId === "map_dominant_stack" ||
+    layoutId === "map_dominant_stack_left" ||
+    layoutId === "map_dominant_stack_map_top" ||
+    layoutId === "map_dominant_stack_left_map_top";
+  const overviewStackLeft =
+    layoutId === "map_dominant_stack_left" ||
+    layoutId === "map_dominant_stack_left_map_top";
+  const overviewStackMapTop =
+    layoutId === "map_dominant_stack_map_top" ||
+    layoutId === "map_dominant_stack_left_map_top";
+  const overviewWings = layoutId === "map_dominant_wings";
+  const overviewDualCharts = layoutId === "map_dominant_dual_charts";
+  const matrix = isMatrixLayout(layoutId);
+  const mxSplit = matrixSplitOf(
+    isLayoutTemplateId(layoutId) ? layoutId : "chart_matrix",
+  );
+  const narrTop =
+    (wideRail && balancedTop) ||
+    (matrix && mxSplit?.narrative === "top");
+  const showNarr = wideRail || matrix;
+  const narrativeBar = (
+    <div
+      className={`flex shrink-0 items-center gap-1 bg-[var(--panel-2)] px-1.5 py-1 ${
+        narrTop
+          ? "border-b-2 border-[var(--accent)]"
+          : "border-t-2 border-[var(--accent)]"
+      }`}
+    >
+      <span className="rounded bg-[var(--accent)] px-1 py-px text-[7px] font-bold text-[var(--accent-fg)]">
+        结论
+      </span>
+      <span className="truncate text-[8px] font-medium text-[var(--ink)]">
+        {narrTop ? "narrative · 置顶" : "narrative · 底栏"}
+      </span>
+    </div>
+  );
+
+  const matrixInsetBadge = (
+    <div
+      className={`absolute inset-x-1 bottom-1 z-10 overflow-hidden rounded bg-[var(--panel)]/92 p-0.5 shadow ring-1 ring-[var(--line)] ${
+        compact ? "h-9" : "h-[38%]"
+      }`}
+    >
+      <div className="mb-0.5 text-[7px] font-semibold text-[var(--muted)]">
+        局部叠底边 · 焦点上移
+      </div>
+      <div className="grid h-[calc(100%-11px)] grid-cols-2 gap-0.5">
+        <div className="rounded bg-[var(--panel-2)] ring-1 ring-[var(--line)]">
+          <div className="m-0.5 h-[65%] rounded-sm bg-[var(--panel-3)]" />
+        </div>
+        <div className="rounded bg-[var(--panel-2)] ring-1 ring-[var(--line)]">
+          <div className="m-0.5 h-[65%] rounded-sm bg-[var(--panel-3)]" />
+        </div>
+      </div>
+    </div>
+  );
+
+  const matrixMapPane = (
+    <div
+      className={`relative min-h-0 ${
+        mxSplit?.axis === "tb"
+          ? mxSplit.mapFirst
+            ? "border-b border-[var(--line)]"
+            : "border-t border-[var(--line)]"
+          : mxSplit && !mxSplit.mapFirst
+            ? "border-l border-[var(--line)]"
+            : "border-r border-[var(--line)]"
+      }`}
+    >
+      {mapFill}
+      {matrixInsetBadge}
+    </div>
+  );
+
+  const matrixRailPane =
+    mxSplit?.axis === "tb" ? (
+      <div className="grid min-h-0 grid-cols-[0.35fr_minmax(0,1fr)] divide-x divide-[var(--line)] overflow-hidden bg-[var(--panel-2)]/50">
+        <div className="space-y-0.5 p-1">
+          <div className="text-[7px] font-semibold uppercase tracking-wide text-[var(--muted)]">
+            CORE
+          </div>
+          <div className="h-3 rounded bg-[var(--accent)]/80" />
+          <div className="h-2 rounded bg-[var(--panel-3)] text-center text-[6px] text-[var(--muted)]">
+            定位
+          </div>
+        </div>
+        <div className="space-y-0.5 p-1">
+          <div className="text-[7px] font-semibold uppercase tracking-wide text-[var(--muted)]">
+            PRIORITY
+          </div>
+          <div className="h-2 rounded bg-[var(--panel-3)]" />
+          <div className="h-2 rounded bg-[var(--panel-3)]" />
+          <div className="h-2 w-2/3 rounded bg-[var(--panel-3)]" />
+        </div>
+      </div>
+    ) : (
+      rail
+    );
+
+  if (overviewWings) {
+    return (
+      <div className={`${shell} relative flex flex-col bg-[var(--panel)]`}>
+        {title}
+        <div className="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)_0.32fr] overflow-hidden">
+          <div className="grid min-h-0 grid-cols-[0.22fr_minmax(0,1fr)_0.24fr] border-b border-[var(--line)]">
+            <div className="space-y-0.5 overflow-hidden border-r border-[var(--line)] bg-[var(--panel-2)]/50 p-0.5">
+              <div className="text-[7px] font-semibold text-[var(--muted)]">
+                CORE
+              </div>
+              <div className="h-3 rounded bg-[var(--accent)]/80" />
+              <div className="h-2 rounded bg-[var(--panel-3)] text-center text-[6px] text-[var(--muted)]">
+                定位
+              </div>
+            </div>
+            <div className="relative min-h-0">{mapFill}</div>
+            <div className="space-y-0.5 overflow-hidden border-l border-[var(--line)] bg-[var(--panel-2)]/50 p-0.5">
+              <div className="text-[7px] font-semibold text-[var(--muted)]">
+                PRIORITY
+              </div>
+              <div className="h-2 rounded bg-[var(--panel-3)]" />
+              <div className="h-2 rounded bg-[var(--panel-3)]" />
+              <div className="h-2 w-2/3 rounded bg-[var(--panel-3)]" />
+            </div>
+          </div>
+          <div className="flex gap-0.5 overflow-hidden p-0.5">
+            {[1, 2, 3].map((i) => (
+              <div
+                key={i}
+                className="min-h-0 flex-1 rounded bg-[var(--panel-2)] p-0.5 ring-1 ring-[var(--line)]"
+              >
+                <div className="text-[7px] text-[var(--muted)]">图 {i}</div>
+                <div className="mt-0.5 h-[55%] rounded-sm bg-[var(--panel-3)]" />
+              </div>
+            ))}
+          </div>
         </div>
       </div>
     );
   }
 
-  const wideRail = layoutId === "map_balanced";
-  const matrix = layoutId === "chart_matrix";
+  if (overviewDualCharts) {
+    const sideCol = (label: string) => (
+      <div className="flex min-h-0 flex-col gap-0.5 overflow-hidden p-0.5">
+        <div className="text-[7px] text-[var(--muted)]">{label}</div>
+        {[1, 2].map((i) => (
+          <div
+            key={i}
+            className="min-h-0 flex-1 rounded bg-[var(--panel-2)] p-0.5 ring-1 ring-[var(--line)]"
+          >
+            <div className="mt-0.5 h-[55%] rounded-sm bg-[var(--panel-3)]" />
+          </div>
+        ))}
+      </div>
+    );
+    return (
+      <div className={`${shell} relative flex flex-col bg-[var(--panel)]`}>
+        {title}
+        <div className="grid min-h-0 flex-1 grid-rows-[0.28fr_minmax(0,1fr)] overflow-hidden">
+          <div className="grid min-h-0 grid-cols-[0.32fr_minmax(0,1fr)] divide-x divide-[var(--line)] border-b border-[var(--line)] bg-[var(--panel-2)]/50">
+            <div className="space-y-0.5 p-0.5">
+              <div className="text-[7px] font-semibold text-[var(--muted)]">
+                CORE
+              </div>
+              <div className="h-3 rounded bg-[var(--accent)]/80" />
+            </div>
+            <div className="space-y-0.5 p-0.5">
+              <div className="text-[7px] font-semibold text-[var(--muted)]">
+                PRIORITY
+              </div>
+              <div className="h-2 rounded bg-[var(--panel-3)]" />
+              <div className="h-2 w-3/4 rounded bg-[var(--panel-3)]" />
+            </div>
+          </div>
+          <div className="grid min-h-0 grid-cols-[0.28fr_minmax(0,1fr)_0.28fr] overflow-hidden">
+            <div className="border-r border-[var(--line)]">{sideCol("左图")}</div>
+            <div className="relative min-h-0">{mapFill}</div>
+            <div className="border-l border-[var(--line)]">{sideCol("右图")}</div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (overviewStack) {
+    const railPane = (
+      <div
+        className={`overflow-hidden bg-[var(--panel-2)]/50 ${
+          overviewStackMapTop
+            ? "border-t border-[var(--line)]"
+            : "border-b border-[var(--line)]"
+        }`}
+      >
+        {rail}
+      </div>
+    );
+    const mapPane = <div className="relative min-h-0">{mapFill}</div>;
+    const coreMap = (
+      <div
+        className={`grid min-h-0 ${
+          overviewStackMapTop
+            ? "grid-rows-[minmax(0,1fr)_0.38fr]"
+            : "grid-rows-[0.38fr_minmax(0,1fr)]"
+        } ${
+          overviewStackLeft
+            ? "border-l border-[var(--line)]"
+            : "border-r border-[var(--line)]"
+        }`}
+      >
+        {overviewStackMapTop ? (
+          <>
+            {mapPane}
+            {railPane}
+          </>
+        ) : (
+          <>
+            {railPane}
+            {mapPane}
+          </>
+        )}
+      </div>
+    );
+    const charts = (
+      <div className="flex min-h-0 flex-col gap-0.5 overflow-hidden p-0.5">
+        {[1, 2, 3].map((i) => (
+          <div
+            key={i}
+            className="min-h-0 flex-1 rounded bg-[var(--panel-2)] p-0.5 ring-1 ring-[var(--line)]"
+          >
+            <div className="text-[7px] text-[var(--muted)]">图卡 {i}</div>
+            <div className="mt-0.5 h-[55%] rounded-sm bg-[var(--panel-3)]" />
+          </div>
+        ))}
+      </div>
+    );
+    return (
+      <div className={`${shell} relative flex flex-col bg-[var(--panel)]`}>
+        {title}
+        <div
+          className={`grid min-h-0 flex-1 overflow-hidden ${
+            overviewStackLeft
+              ? "grid-cols-[minmax(0,0.42fr)_minmax(0,1fr)]"
+              : "grid-cols-[minmax(0,1fr)_minmax(0,0.42fr)]"
+          }`}
+        >
+          {overviewStackLeft ? (
+            <>
+              {charts}
+              {coreMap}
+            </>
+          ) : (
+            <>
+              {coreMap}
+              {charts}
+            </>
+          )}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className={`${shell} relative flex flex-col bg-[var(--panel)]`}>
       {title}
+      {showNarr && narrTop ? narrativeBar : null}
       <div
         className={`relative grid min-h-0 flex-1 overflow-hidden ${
-          matrix ? "" : "border-b border-[var(--line)]"
+          matrix || (wideRail && balancedTop) ? "" : "border-b border-[var(--line)]"
         } ${
           wideRail
             ? "grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)]"
-            : matrix
-              ? "grid-cols-[minmax(0,1.2fr)_minmax(0,0.45fr)]"
+            : matrix && mxSplit
+              ? mxSplit.axis === "lr"
+                ? mxSplit.mapFirst
+                  ? "grid-cols-[minmax(0,1fr)_minmax(0,0.28fr)]"
+                  : "grid-cols-[minmax(0,0.28fr)_minmax(0,1fr)]"
+                : mxSplit.mapFirst
+                  ? "grid-rows-[minmax(0,1fr)_minmax(0,0.26fr)]"
+                  : "grid-rows-[minmax(0,0.26fr)_minmax(0,1fr)]"
               : "grid-cols-[minmax(0,1fr)_minmax(0,0.38fr)]"
         }`}
       >
-        <div className="relative min-h-0 border-r border-[var(--line)]">
-          {mapFill}
-          {matrix ? (
-            <div
-              className={`absolute inset-x-1 bottom-1 z-10 overflow-hidden rounded bg-[var(--panel)]/92 p-0.5 shadow ring-1 ring-[var(--line)] ${
-                compact ? "h-9" : "h-[38%]"
-              }`}
-            >
-              <div className="mb-0.5 text-[7px] font-semibold text-[var(--muted)]">
-                局部叠底边 · 焦点上移
-              </div>
-              <div className="grid h-[calc(100%-11px)] grid-cols-2 gap-0.5">
-                <div className="rounded bg-[var(--panel-2)] ring-1 ring-[var(--line)]">
-                  <div className="m-0.5 h-[65%] rounded-sm bg-[var(--panel-3)]" />
-                </div>
-                <div className="rounded bg-[var(--panel-2)] ring-1 ring-[var(--line)]">
-                  <div className="m-0.5 h-[65%] rounded-sm bg-[var(--panel-3)]" />
-                </div>
-              </div>
-            </div>
-          ) : null}
-        </div>
-        {wideRail ? (
-          <div className="flex min-h-0 flex-col overflow-hidden">
-            <div className="min-h-0 flex-[1.1] overflow-hidden border-b border-[var(--line)]">
-              {rail}
-            </div>
-            <div className="min-h-0 flex-1 overflow-hidden">{chartStrip(2)}</div>
-          </div>
+        {matrix && mxSplit ? (
+          mxSplit.mapFirst ? (
+            <>
+              {matrixMapPane}
+              {matrixRailPane}
+            </>
+          ) : (
+            <>
+              {matrixRailPane}
+              {matrixMapPane}
+            </>
+          )
         ) : (
-          rail
+          <>
+            <div className="relative min-h-0 border-r border-[var(--line)]">
+              {mapFill}
+            </div>
+            {wideRail ? (
+              <div className="flex min-h-0 flex-col overflow-hidden">
+                <div className="min-h-0 flex-[1.1] overflow-hidden border-b border-[var(--line)]">
+                  {rail}
+                </div>
+                <div className="min-h-0 flex-1 overflow-hidden">
+                  {chartStrip(2)}
+                </div>
+              </div>
+            ) : (
+              rail
+            )}
+          </>
         )}
       </div>
-      {wideRail ? (
-        <div className="flex shrink-0 items-center gap-1 border-t-2 border-[var(--accent)] bg-[var(--panel-2)] px-1.5 py-1">
-          <span className="rounded bg-[var(--accent)] px-1 py-px text-[7px] font-bold text-[var(--accent-fg)]">
-            结论
-          </span>
-          <span className="truncate text-[8px] font-medium text-[var(--ink)]">
-            narrative · 底栏加粗
-          </span>
+      {showNarr && !narrTop ? (
+        narrativeBar
+      ) : matrix || wideRail ? null : chartNav ? (
+        <div
+          className={`grid shrink-0 grid-cols-[0.28fr_minmax(0,1fr)] gap-0.5 overflow-hidden border-t border-[var(--line)] p-0.5 ${
+            compact ? "h-12" : "h-[32%]"
+          }`}
+        >
+          <div className="space-y-0.5 overflow-hidden rounded bg-[var(--panel-2)]/60 p-0.5 ring-1 ring-[var(--line)]">
+            <div className="px-0.5 text-[7px] font-semibold uppercase tracking-wide text-[var(--muted)]">
+              图类
+            </div>
+            {["威胁排序", "敌我落点", "方位"].map((label, i) => (
+              <div
+                key={label}
+                className={`truncate rounded px-1 py-0.5 text-[7px] ${
+                  i === 0
+                    ? "bg-[var(--accent)] font-semibold text-[var(--accent-fg)]"
+                    : "bg-[var(--panel)] text-[var(--ink)] ring-1 ring-[var(--line)]"
+                }`}
+              >
+                {label}
+              </div>
+            ))}
+          </div>
+          <div className="min-h-0 overflow-hidden rounded bg-[var(--panel-2)]/40 p-0.5 ring-1 ring-[var(--line)]">
+            <div className="mb-0.5 truncate px-0.5 text-[7px] font-semibold text-[var(--ink)]">
+              威胁排序
+            </div>
+            <div className="h-[calc(100%-10px)] rounded-sm bg-[var(--panel-3)]" />
+          </div>
         </div>
-      ) : matrix ? null : (
+      ) : (
         <div
           className={`shrink-0 overflow-hidden ${compact ? "h-10" : "h-[28%]"}`}
         >

@@ -5,7 +5,11 @@ import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { SpatialStudyPanel } from "@/components/SpatialStudyPanel";
 import { LayoutModeSwitch } from "@/components/LayoutModeSwitch";
-import { type LayoutTemplateId } from "@/lib/layoutTemplates";
+import {
+  abCompareInnerLayout,
+  isAbCompareLayout,
+  type LayoutTemplateId,
+} from "@/lib/layoutTemplates";
 import {
   layoutForCompareSide,
   type LayoutChoice,
@@ -307,7 +311,7 @@ export function VmmpCompareWorkbench() {
             }}
           />
 
-          {layoutId !== "ab_compare" ? (
+          {!isAbCompareLayout(layoutId) ? (
             <div className="flex overflow-hidden rounded text-[11px] ring-1 ring-[var(--line)]">
               <button
                 type="button"
@@ -381,7 +385,7 @@ export function VmmpCompareWorkbench() {
               ? "正在生成 A/B 态势与推理…"
               : `当前是${taskFocus === "intent" ? "意图研判" : "威胁分析"}。点「生成 A/B」写出这一任务，或切换到已有预存的任务。`}
           </div>
-        ) : layoutId === "ab_compare" ? (
+        ) : isAbCompareLayout(layoutId) ? (
           <div className="grid min-h-0 flex-1 grid-cols-1 gap-1.5 lg:grid-cols-2">
             <SpatialStudyPanel
               label={
@@ -393,7 +397,7 @@ export function VmmpCompareWorkbench() {
               pack={pack}
               spec={specA}
               mapKey={`compare-${sliceId}-${taskFocus}-A-pair`}
-              layoutId="map_dominant"
+              layoutId={abCompareInnerLayout(layoutId)}
               chartPeek={2}
               taskFocus={taskFocus}
               reasoningThreat={reasonThreatA}
@@ -410,7 +414,7 @@ export function VmmpCompareWorkbench() {
               pack={pack}
               spec={specB}
               mapKey={`compare-${sliceId}-${taskFocus}-B-pair`}
-              layoutId="map_dominant"
+              layoutId={abCompareInnerLayout(layoutId)}
               chartPeek={2}
               taskFocus={taskFocus}
               reasoningThreat={reasonThreatB}

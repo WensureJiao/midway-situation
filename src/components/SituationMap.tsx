@@ -708,15 +708,15 @@ export function SituationMap({
     for (const p of focusPoints ?? []) {
       if (p.unitName) names.add(p.unitName);
     }
-    if (focusLabel?.trim()) names.add(focusLabel.trim());
     if (highlightQuery?.trim()) names.add(highlightQuery.trim());
     return names;
-  }, [highlightNames, focusPoints, focusLabel, highlightQuery]);
+  }, [highlightNames, focusPoints, highlightQuery]);
 
-  const brushing = Boolean(highlightQuery?.trim() || focusLabel?.trim());
+  /** 仅显式传入 highlightQuery 时降透（矩阵联动）；普通定位保持图标实心 */
+  const brushing = Boolean(highlightQuery?.trim());
   const unitMatches = (name: string) => {
     if (!brushing) return true;
-    const q = (highlightQuery || focusLabel || "").trim().toLowerCase();
+    const q = highlightQuery!.trim().toLowerCase();
     const n = name.toLowerCase();
     if (highlight.has(name)) return true;
     return n.includes(q) || q.includes(n);

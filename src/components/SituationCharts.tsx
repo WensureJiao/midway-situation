@@ -2285,13 +2285,7 @@ export function ChartCard({
                   <Cell
                     key={`${s.name}-${i}`}
                     fill={s.fill}
-                    fillOpacity={
-                      isEmphasizedValue(Number(s.value) || 0)
-                        ? 1
-                        : compact
-                          ? 0.5
-                          : 0.78
-                    }
+                    fillOpacity={1}
                   />
                 ))}
               </Bar>

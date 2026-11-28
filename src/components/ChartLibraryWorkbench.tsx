@@ -18,10 +18,37 @@ import {
 } from "@/lib/chartTemplateProfile";
 import { selectChartTemplates } from "@/lib/chartTemplateSelect";
 import { chartTypeLabel } from "@/lib/chartTypes";
-import { layoutLibraryByStatus } from "@/lib/layoutCatalog";
+import {
+  groupLayoutLibraryTree,
+  layoutLibraryByStatus,
+  layoutPreviewCaption,
+  type LayoutLibraryEntry,
+  type LayoutLibraryTreeFamily,
+} from "@/lib/layoutCatalog";
 import { SystemLayoutPreview } from "@/components/SystemLayoutPreview";
+import { abLibraryVariantLabel, matrixNarrativeOf } from "@/lib/layoutTemplates";
 import type { SliceIndexItem, SlicePack, TaskFocus } from "@/lib/types";
-import { ArrowLeftRight, Library, MapIcon } from "lucide-react";
+import { ArrowLeftRight, ChevronDown, ChevronRight, Library, MapIcon } from "lucide-react";
+
+function layoutLeafLabel(
+  entry: LayoutLibraryEntry,
+  family: LayoutLibraryTreeFamily,
+  branchId: string | null,
+): string {
+  if (family.familyId === "ab_compare") {
+    return abLibraryVariantLabel(entry.id);
+  }
+  if (family.familyId === "chart_matrix" && entry.templateId) {
+    return matrixNarrativeOf(entry.templateId) === "top" ? "顶结" : "底结";
+  }
+  if (family.familyId === "map_balanced") {
+    return entry.id.endsWith("_top") ? "顶结" : "底结";
+  }
+  if (family.familyId === "space_first") {
+    return entry.id.includes("float") ? "浮图" : "默认";
+  }
+  return entry.variantLabel;
+}
 
 type FilterTask = "all" | TaskFocus | "force";
 
@@ -48,6 +75,12 @@ export function ChartLibraryWorkbench() {
   const [taskFilter, setTaskFilter] = useState<FilterTask>("all");
   const [pickedId, setPickedId] = useState<string | null>(null);
   const [pickedLayoutId, setPickedLayoutId] = useState<string | null>(null);
+  const [expandedFamilies, setExpandedFamilies] = useState<Record<string, boolean>>(
+    {},
+  );
+  const [expandedBranches, setExpandedBranches] = useState<Record<string, boolean>>(
+    {},
+  );
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<"charts" | "layouts">("charts");
 
@@ -109,9 +142,54 @@ export function ChartLibraryWorkbench() {
     : null;
   const displayType = activeChart?.type ?? activeEntry?.type;
 
-  const layouts = layoutLibraryByStatus();
+  const layouts = useMemo(() => layoutLibraryByStatus(), []);
+  const layoutTree = useMemo(() => groupLayoutLibraryTree(layouts), [layouts]);
   const activeLayout =
     layouts.find((L) => L.id === pickedLayoutId) ?? layouts[0] ?? null;
+
+  useEffect(() => {
+    if (!activeLayout || !layoutTree.length) return;
+    setExpandedFamilies((prev) =>
+      prev[activeLayout.familyId]
+        ? prev
+        : { ...prev, [activeLayout.familyId]: true },
+    );
+    const family = layoutTree.find((f) => f.familyId === activeLayout.familyId);
+    const branch = family?.branches?.find((b) =>
+      b.entries.some((e) => e.id === activeLayout.id),
+    );
+    if (branch) {
+      setExpandedBranches((prev) =>
+        prev[branch.id] ? prev : { ...prev, [branch.id]: true },
+      );
+    }
+  }, [activeLayout, layoutTree]);
+
+  const isFamilyOpen = (familyId: string) =>
+    expandedFamilies[familyId] ?? familyId === layoutTree[0]?.familyId;
+
+  const toggleFamily = (familyId: string) => {
+    const open = isFamilyOpen(familyId);
+    setExpandedFamilies((prev) => ({ ...prev, [familyId]: !open }));
+  };
+
+  const isBranchOpen = (branchId: string, familyId: string) => {
+    if (branchId in expandedBranches) return Boolean(expandedBranches[branchId]);
+    return Boolean(
+      activeLayout?.familyId === familyId &&
+        layoutTree
+          .find((f) => f.familyId === familyId)
+          ?.branches?.find((b) => b.id === branchId)
+          ?.entries.some((e) => e.id === activeLayout.id),
+    );
+  };
+
+  const toggleBranch = (branchId: string, familyId: string) => {
+    const open = isBranchOpen(branchId, familyId);
+    setExpandedBranches((prev) => ({ ...prev, [branchId]: !open }));
+  };
+
+  const pickLayout = (id: string) => setPickedLayoutId(id);
 
   const selectTrial = useMemo(() => {
     if (!bundle || !pack || taskFilter === "all" || taskFilter === "force") {
@@ -134,10 +212,12 @@ export function ChartLibraryWorkbench() {
           <div className="mr-1 flex items-center gap-1.5">
             <Library className="h-3.5 w-3.5 text-[var(--accent)]" />
             <div className="font-display text-sm leading-none tracking-wide">
-              图表库
+              {tab === "layouts" ? "布局库" : "图表库"}
             </div>
             <span className="rounded bg-[var(--panel-2)] px-1 py-px text-[9px] text-[var(--muted)] ring-1 ring-[var(--line)]">
-              全部待选 · 按问句 · 多图种
+              {tab === "layouts"
+                ? "大类折叠 · 分支/子类缩进"
+                : "全部待选 · 按问句 · 多图种"}
             </span>
           </div>
 
@@ -242,50 +322,191 @@ export function ChartLibraryWorkbench() {
         ) : null}
 
         {tab === "layouts" ? (
-          <div className="grid min-h-0 flex-1 grid-cols-1 gap-2 lg:grid-cols-[minmax(240px,320px)_minmax(0,1fr)]">
+          <div className="grid min-h-0 flex-1 grid-cols-1 gap-2 lg:grid-cols-[minmax(280px,360px)_minmax(0,1fr)]">
             <aside className="flex min-h-0 flex-col overflow-hidden rounded-lg bg-[var(--panel)] ring-1 ring-[var(--line)]">
-              <div className="shrink-0 border-b border-[var(--line)] px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-[var(--muted)]">
-                布局 · {layouts.length}
-                <span className="ml-1 font-normal normal-case tracking-normal">
-                  （已上线 {layouts.filter((L) => L.status === "live").length}）
-                </span>
+              <div className="shrink-0 border-b border-[var(--line)] px-2.5 py-1.5">
+                <div className="text-[10px] font-semibold uppercase tracking-[0.1em] text-[var(--muted)]">
+                  布局目录 · 大类 / 子类
+                </div>
+                <p className="mt-0.5 text-[10px] text-[var(--muted)]">
+                  共 {layouts.length} · 已上线{" "}
+                  {layouts.filter((L) => L.status === "live").length}
+                  （与顶栏族对齐）
+                </p>
               </div>
-              <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto p-1.5">
-                {layouts.map((L) => {
-                  const on = activeLayout?.id === L.id;
-                  const previewId = L.templateId ?? L.id;
+              <div className="min-h-0 flex-1 space-y-1 overflow-y-auto p-1.5">
+                {layoutTree.map((family) => {
+                  const open = isFamilyOpen(family.familyId);
+                  const familyActive =
+                    activeLayout?.familyId === family.familyId;
+                  const Chevron = open ? ChevronDown : ChevronRight;
                   return (
-                    <button
-                      key={L.id}
-                      type="button"
-                      onClick={() => setPickedLayoutId(L.id)}
-                      className={`w-full rounded-md px-2 py-1.5 text-left ring-1 transition ${
-                        on
-                          ? "bg-[var(--panel-2)] ring-[var(--accent)]"
-                          : "ring-transparent hover:bg-[var(--panel-2)]"
+                    <div
+                      key={family.familyId}
+                      className={`overflow-hidden rounded-md ring-1 ${
+                        familyActive
+                          ? "ring-[var(--accent)]/50"
+                          : "ring-[var(--line)]"
                       }`}
                     >
-                      <div className="flex items-center justify-between gap-1">
-                        <span className="truncate text-[12px] font-semibold text-[var(--ink)]">
-                          {L.shortLabel} · {L.labelZh}
+                      <button
+                        type="button"
+                        title={family.hint}
+                        onClick={() => {
+                          toggleFamily(family.familyId);
+                          if (!open && family.entries[0]) {
+                            pickLayout(family.entries[0].id);
+                          }
+                        }}
+                        className={`flex w-full items-center gap-1.5 px-2 py-1.5 text-left ${
+                          familyActive
+                            ? "bg-[var(--panel-2)]"
+                            : "bg-[var(--panel)] hover:bg-[var(--panel-2)]"
+                        }`}
+                      >
+                        <Chevron className="h-3.5 w-3.5 shrink-0 text-[var(--muted)]" />
+                        <span className="rounded bg-[var(--ink)] px-1 py-px text-[9px] font-semibold text-[var(--panel)]">
+                          大类
                         </span>
-                        <span
-                          className={`shrink-0 rounded px-1 py-px text-[9px] font-semibold ${
-                            L.status === "live"
-                              ? "bg-[var(--accent)] text-[var(--accent-fg)]"
-                              : "bg-[var(--panel-3)] text-[var(--muted)]"
-                          }`}
-                        >
-                          {L.status === "live" ? "可切换" : "仅预览"}
+                        <span className="min-w-0 flex-1 truncate text-[12px] font-semibold text-[var(--ink)]">
+                          {family.shortLabel}
+                          <span className="ml-1 font-normal text-[var(--muted)]">
+                            {family.labelZh}
+                          </span>
                         </span>
-                      </div>
-                      <p className="mt-0.5 line-clamp-2 text-[10px] leading-snug text-[var(--muted)]">
-                        {L.hint}
-                      </p>
-                      <div className="mt-1.5">
-                        <SystemLayoutPreview layoutId={previewId} compact />
-                      </div>
-                    </button>
+                        <span className="shrink-0 text-[10px] text-[var(--muted)]">
+                          {family.entries.length}
+                        </span>
+                      </button>
+
+                      {open ? (
+                        <div className="border-t border-[var(--line)] bg-[var(--panel-2)]/40 px-1 py-1">
+                          {family.branches ? (
+                            family.branches.map((branch) => {
+                              const bOpen = Boolean(
+                                isBranchOpen(branch.id, family.familyId),
+                              );
+                              const BChevron = bOpen ? ChevronDown : ChevronRight;
+                              const branchActive = branch.entries.some(
+                                (e) => e.id === activeLayout?.id,
+                              );
+                              return (
+                                <div key={branch.id} className="mb-0.5 last:mb-0">
+                                  <button
+                                    type="button"
+                                    title={branch.hint}
+                                    onClick={() => {
+                                      toggleBranch(branch.id, family.familyId);
+                                      if (!bOpen && branch.entries[0]) {
+                                        setExpandedFamilies((prev) => ({
+                                          ...prev,
+                                          [family.familyId]: true,
+                                        }));
+                                        pickLayout(branch.entries[0].id);
+                                      }
+                                    }}
+                                    className={`flex w-full items-center gap-1 rounded px-1.5 py-1 text-left ${
+                                      branchActive
+                                        ? "bg-[var(--panel-3)]"
+                                        : "hover:bg-[var(--panel-3)]/70"
+                                    }`}
+                                  >
+                                    <BChevron className="h-3 w-3 shrink-0 text-[var(--muted)]" />
+                                    <span className="rounded bg-[var(--panel-3)] px-1 py-px text-[9px] font-medium text-[var(--accent)] ring-1 ring-[var(--line)]">
+                                      分支
+                                    </span>
+                                    <span className="truncate text-[11px] font-medium text-[var(--ink)]">
+                                      {branch.label}
+                                    </span>
+                                    <span className="ml-auto text-[9px] text-[var(--muted)]">
+                                      {branch.entries.length}
+                                    </span>
+                                  </button>
+                                  {bOpen ? (
+                                    <div className="ml-3 space-y-0.5 border-l border-[var(--line)] py-0.5 pl-2">
+                                      {branch.entries.map((L) => {
+                                        const on = activeLayout?.id === L.id;
+                                        return (
+                                          <button
+                                            key={L.id}
+                                            type="button"
+                                            onClick={() => pickLayout(L.id)}
+                                            className={`flex w-full items-center gap-1 rounded px-1.5 py-1 text-left text-[11px] ${
+                                              on
+                                                ? "bg-[var(--accent)] font-semibold text-[var(--accent-fg)]"
+                                                : "text-[var(--ink)] hover:bg-[var(--panel-3)]"
+                                            }`}
+                                          >
+                                            <span
+                                              className={`rounded px-1 py-px text-[9px] ${
+                                                on
+                                                  ? "bg-white/20"
+                                                  : "bg-[var(--panel)] text-[var(--muted)] ring-1 ring-[var(--line)]"
+                                              }`}
+                                            >
+                                              子类
+                                            </span>
+                                            <span className="truncate">
+                                              {layoutLeafLabel(
+                                                L,
+                                                family,
+                                                branch.id,
+                                              )}
+                                            </span>
+                                          </button>
+                                        );
+                                      })}
+                                    </div>
+                                  ) : null}
+                                </div>
+                              );
+                            })
+                          ) : (
+                            <div className="space-y-0.5 pl-1">
+                              {family.entries.map((L) => {
+                                const on = activeLayout?.id === L.id;
+                                return (
+                                  <button
+                                    key={L.id}
+                                    type="button"
+                                    onClick={() => pickLayout(L.id)}
+                                    className={`flex w-full items-center gap-1 rounded px-1.5 py-1 text-left text-[11px] ${
+                                      on
+                                        ? "bg-[var(--accent)] font-semibold text-[var(--accent-fg)]"
+                                        : "text-[var(--ink)] hover:bg-[var(--panel-3)]"
+                                    }`}
+                                  >
+                                    <span
+                                      className={`rounded px-1 py-px text-[9px] ${
+                                        on
+                                          ? "bg-white/20"
+                                          : "bg-[var(--panel)] text-[var(--muted)] ring-1 ring-[var(--line)]"
+                                      }`}
+                                    >
+                                      {family.entries.length === 1
+                                        ? "唯一"
+                                        : "子类"}
+                                    </span>
+                                    <span className="truncate">
+                                      {layoutLeafLabel(L, family, null)}
+                                    </span>
+                                    {L.status !== "live" ? (
+                                      <span
+                                        className={`ml-auto shrink-0 text-[9px] ${
+                                          on ? "opacity-80" : "text-[var(--muted)]"
+                                        }`}
+                                      >
+                                        未接线
+                                      </span>
+                                    ) : null}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
+                      ) : null}
+                    </div>
                   );
                 })}
               </div>
@@ -299,6 +520,15 @@ export function ChartLibraryWorkbench() {
               ) : (
                 <>
                   <div className="shrink-0 space-y-1 border-b border-[var(--line)] px-3 py-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="rounded bg-[var(--ink)] px-1.5 py-px text-[9px] font-semibold text-[var(--panel)]">
+                        大类 · {activeLayout.familyLabel}
+                      </span>
+                      <span className="text-[10px] text-[var(--muted)]">→</span>
+                      <span className="rounded bg-[var(--panel-3)] px-1.5 py-px text-[9px] font-medium text-[var(--accent)] ring-1 ring-[var(--line)]">
+                        子类 · {activeLayout.variantLabel}
+                      </span>
+                    </div>
                     <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
                       <h2 className="font-display text-base text-[var(--ink)]">
                         {activeLayout.labelZh}
@@ -314,7 +544,9 @@ export function ChartLibraryWorkbench() {
                       {activeLayout.hint}
                     </p>
                     <p className="text-[11px] leading-snug text-[var(--muted)]">
-                      <span className="font-medium text-[var(--accent)]">为何入库</span>
+                      <span className="font-medium text-[var(--accent)]">
+                        为何入库
+                      </span>
                       {" · "}
                       {activeLayout.why}
                     </p>
@@ -339,7 +571,9 @@ export function ChartLibraryWorkbench() {
                     </p>
                     <div className="space-y-0.5 rounded-md bg-[var(--panel-2)] px-2 py-1.5 text-[10px] leading-snug text-[var(--muted)] ring-1 ring-[var(--line)]">
                       <p>
-                        <span className="font-medium text-[var(--accent)]">适用</span>
+                        <span className="font-medium text-[var(--accent)]">
+                          适用
+                        </span>
                         {" · "}
                         {activeLayout.enableWhen.join("；")}
                       </p>
@@ -362,18 +596,8 @@ export function ChartLibraryWorkbench() {
                       />
                       <p className="mt-1.5 text-[10px] text-[var(--muted)]">
                         {activeLayout.status === "live"
-                          ? activeLayout.templateId === "space_first"
-                            ? "分区与 SpatialStudyPanel 一致：全屏地图 + 浮动分析/证据抽屉"
-                            : activeLayout.templateId === "chart_dominant"
-                              ? "分区与 SpatialStudyPanel 一致：证据图卡主区 + 可拉出地图抽屉"
-                              : activeLayout.templateId === "map_balanced"
-                                ? "分区与 SpatialStudyPanel 一致：左地图 · 右栏分析+图卡 · 底栏结论"
-                                : activeLayout.templateId === "ab_compare"
-                                  ? "工作台顶栏选 A/B：对比页左右双栏；本地页同构精简/丰富并排"
-                                  : activeLayout.templateId === "chart_matrix"
-                                    ? "分区与 SpatialStudyPanel 一致：左地图右优先级；选中后完整图卡叠地图底边，焦点上移"
-                                    : "分区与 SpatialStudyPanel 一致：标题 · 地图+右栏 · 底栏证据卡"
-                          : "预览使用与已上线壳相同的地图/面板视觉语言；要顶栏可切需接到 SpatialStudyPanel。"}
+                          ? layoutPreviewCaption(activeLayout.templateId)
+                          : layoutPreviewCaption(null)}
                       </p>
                     </div>
                   </div>

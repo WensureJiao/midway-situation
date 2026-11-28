@@ -5,7 +5,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { SpatialStudyPanel } from "@/components/SpatialStudyPanel";
 import { LayoutModeSwitch } from "@/components/LayoutModeSwitch";
-import { type LayoutTemplateId } from "@/lib/layoutTemplates";
+import {
+  abCompareInnerLayout,
+  isAbCompareLayout,
+  type LayoutTemplateId,
+} from "@/lib/layoutTemplates";
 import {
   resolveRecommendedLayout,
   type LayoutChoice,
@@ -242,7 +246,7 @@ export function SituationWorkbench() {
           <div className="flex min-h-0 flex-1 items-center justify-center rounded-lg bg-[var(--panel)] text-sm text-[var(--muted)] ring-1 ring-[var(--line)]">
             {loading ? "正在生成态势界面…" : "等待数据…"}
           </div>
-        ) : layoutId === "ab_compare" ? (
+        ) : isAbCompareLayout(layoutId) ? (
           <div className="grid min-h-0 flex-1 grid-cols-1 gap-1.5 lg:grid-cols-2">
             <SpatialStudyPanel
               pack={pack}
@@ -255,7 +259,7 @@ export function SituationWorkbench() {
               }
               badge="A"
               richCharts={false}
-              layoutId="map_dominant"
+              layoutId={abCompareInnerLayout(layoutId)}
               chartPeek={2}
               mapKey={`main-${sliceId}-${taskFocus}-A`}
             />
@@ -270,7 +274,7 @@ export function SituationWorkbench() {
               }
               badge="B"
               richCharts
-              layoutId="map_dominant"
+              layoutId={abCompareInnerLayout(layoutId)}
               chartPeek={2}
               mapKey={`main-${sliceId}-${taskFocus}-B`}
             />
