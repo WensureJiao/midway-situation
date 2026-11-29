@@ -15,6 +15,12 @@
   --usn: #c45c4a;
   --ijn: #3b82a8;
   --warn: #9f1239;
+  /* 本地栈：避免 next/font/google 在 Turbopack 下拉字体失败 */
+  --font-display: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia,
+    "Songti SC", serif;
+  --font-body: "Segoe UI", "PingFang SC", "Microsoft YaHei",
+    "Noto Sans SC", sans-serif;
+  --font-mono: "Cascadia Code", Consolas, "Sarasa Mono SC", monospace;
 }
 
 @theme inline {

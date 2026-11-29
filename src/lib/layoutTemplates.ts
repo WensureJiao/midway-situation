@@ -25,11 +25,31 @@ export const LAYOUT_TEMPLATE_IDS = [
   "map_dominant_wings",
   /** 总览子布局：顶 CORE|PRIORITY · 左图列 · 中地图 · 右图列 */
   "map_dominant_dual_charts",
-  /** 总览变体·独立大类：底栏左图类 / 右对应图表 */
+  /** 图类导航：底栏左图类 / 右对应图表 */
   "chart_nav",
+  /** 图类子布局：选图+图卡置顶，下区地图+右栏 */
+  "chart_nav_top",
+  /** 图类子布局：左侧上下叠放图类/图卡，中地图，右 CORE/PRIORITY+结论 */
+  "chart_nav_left",
+  /** 图类子布局：左 CORE/PRIORITY+结论，中地图，右侧上下叠放图类/图卡 */
+  "chart_nav_right",
   "map_balanced",
   /** 并重 B 子布局：结论置顶 */
   "map_balanced_top",
+  /** 并重 B 子布局：结论贴在 PRIORITY/排序下方 */
+  "map_balanced_core",
+  /** 并重：左分析+图卡 · 右态势图（底结） */
+  "map_balanced_right",
+  /** 并重：左分析+图卡 · 右态势图（顶结） */
+  "map_balanced_top_right",
+  /** 并重：左分析+图卡 · 右态势图（排下） */
+  "map_balanced_core_right",
+  /** 并重：上态势图 · 下分析+图卡（底结） */
+  "map_balanced_map_top",
+  /** 并重：上态势图 · 下分析+图卡（顶结） */
+  "map_balanced_top_map_top",
+  /** 并重：上态势图 · 下分析+图卡（排下） */
+  "map_balanced_core_map_top",
   "chart_dominant",
   /** A/B 分组对照族：两侧同构壳；总览/并重/空间/矩阵可再切子布局 */
   "ab_compare",
@@ -39,8 +59,19 @@ export const LAYOUT_TEMPLATE_IDS = [
   "ab_compare_stack_left_map_top",
   "ab_compare_wings",
   "ab_compare_dual_charts",
+  "ab_compare_chart_nav",
+  "ab_compare_chart_nav_top",
+  "ab_compare_chart_nav_left",
+  "ab_compare_chart_nav_right",
   "ab_compare_balanced",
   "ab_compare_balanced_top",
+  "ab_compare_balanced_core",
+  "ab_compare_balanced_right",
+  "ab_compare_balanced_top_right",
+  "ab_compare_balanced_core_right",
+  "ab_compare_balanced_map_top",
+  "ab_compare_balanced_top_map_top",
+  "ab_compare_balanced_core_map_top",
   "ab_compare_evidence",
   "ab_compare_space",
   "ab_compare_space_float",
@@ -157,9 +188,10 @@ export function matrixSplitOf(
   return null;
 }
 
-/** A/B 内壳大类（顶栏二级：总览/并重/证据/空间/矩阵） */
+/** A/B 内壳大类（顶栏二级：总览/图类/并重/证据/空间/矩阵） */
 export type AbShellKind =
   | "overview"
+  | "chart_nav"
   | "balanced"
   | "evidence"
   | "space"
@@ -167,10 +199,24 @@ export type AbShellKind =
 
 export const AB_SHELL_OPTIONS: Array<{ kind: AbShellKind; label: string }> = [
   { kind: "overview", label: "总览" },
+  { kind: "chart_nav", label: "图类" },
   { kind: "balanced", label: "并重" },
   { kind: "evidence", label: "证据" },
   { kind: "space", label: "空间" },
   { kind: "matrix", label: "矩阵" },
+];
+
+/** A/B·图类内壳子布局（与图类族底/顶/左/右列对齐） */
+export type AbChartNavVariant = "bottom" | "top" | "left" | "right";
+
+export const AB_CHART_NAV_VARIANT_OPTIONS: Array<{
+  value: AbChartNavVariant;
+  label: string;
+}> = [
+  { value: "bottom", label: "底栏" },
+  { value: "top", label: "顶栏" },
+  { value: "left", label: "左列" },
+  { value: "right", label: "右列" },
 ];
 
 export type AbSpaceVariant = "default" | "float";
@@ -198,6 +244,28 @@ export const AB_OVERVIEW_VARIANT_OPTIONS: Array<{
   { value: "dual_charts", label: "顶定位·两侧图" },
 ];
 
+/** A/B·并重：地图方位 × 结论位置（与并重族 9 支对齐） */
+export type AbBalancedMapSide = "left" | "right" | "top";
+export type AbBalancedNarr = "bottom" | "top" | "core";
+
+export const AB_BALANCED_MAP_SIDE_OPTIONS: Array<{
+  value: AbBalancedMapSide;
+  label: string;
+}> = [
+  { value: "left", label: "左图" },
+  { value: "right", label: "右图" },
+  { value: "top", label: "上图" },
+];
+
+export const AB_BALANCED_NARR_OPTIONS: Array<{
+  value: AbBalancedNarr;
+  label: string;
+}> = [
+  { value: "bottom", label: "底结" },
+  { value: "top", label: "顶结" },
+  { value: "core", label: "排下" },
+];
+
 export type AbCompareLayoutId = Extract<
   LayoutTemplateId,
   | "ab_compare"
@@ -207,8 +275,19 @@ export type AbCompareLayoutId = Extract<
   | "ab_compare_stack_left_map_top"
   | "ab_compare_wings"
   | "ab_compare_dual_charts"
+  | "ab_compare_chart_nav"
+  | "ab_compare_chart_nav_top"
+  | "ab_compare_chart_nav_left"
+  | "ab_compare_chart_nav_right"
   | "ab_compare_balanced"
   | "ab_compare_balanced_top"
+  | "ab_compare_balanced_core"
+  | "ab_compare_balanced_right"
+  | "ab_compare_balanced_top_right"
+  | "ab_compare_balanced_core_right"
+  | "ab_compare_balanced_map_top"
+  | "ab_compare_balanced_top_map_top"
+  | "ab_compare_balanced_core_map_top"
   | "ab_compare_evidence"
   | "ab_compare_space"
   | "ab_compare_space_float"
@@ -224,7 +303,7 @@ export type AbCompareLayoutId = Extract<
 
 /**
  * A/B 子模版 → 单侧内壳（两侧同构）。
- * 总览含默认/列图/下定位/两翼/双图列；并重含底/顶结；空间含默认/浮图；矩阵与矩阵族 8 支一一对应。
+ * 总览含默认/列图/下定位/两翼/双图列；图类含底/顶/左/右列；并重含左/右/上图 × 底/顶/排下；空间含默认/浮图；矩阵 8 支。
  */
 export const AB_COMPARE_INNER: Record<AbCompareLayoutId, LayoutTemplateId> = {
   ab_compare: "map_dominant",
@@ -234,8 +313,19 @@ export const AB_COMPARE_INNER: Record<AbCompareLayoutId, LayoutTemplateId> = {
   ab_compare_stack_left_map_top: "map_dominant_stack_left_map_top",
   ab_compare_wings: "map_dominant_wings",
   ab_compare_dual_charts: "map_dominant_dual_charts",
+  ab_compare_chart_nav: "chart_nav",
+  ab_compare_chart_nav_top: "chart_nav_top",
+  ab_compare_chart_nav_left: "chart_nav_left",
+  ab_compare_chart_nav_right: "chart_nav_right",
   ab_compare_balanced: "map_balanced",
   ab_compare_balanced_top: "map_balanced_top",
+  ab_compare_balanced_core: "map_balanced_core",
+  ab_compare_balanced_right: "map_balanced_right",
+  ab_compare_balanced_top_right: "map_balanced_top_right",
+  ab_compare_balanced_core_right: "map_balanced_core_right",
+  ab_compare_balanced_map_top: "map_balanced_map_top",
+  ab_compare_balanced_top_map_top: "map_balanced_top_map_top",
+  ab_compare_balanced_core_map_top: "map_balanced_core_map_top",
   ab_compare_evidence: "chart_dominant",
   ab_compare_space: "space_first",
   ab_compare_space_float: "space_float_chart",
@@ -269,9 +359,8 @@ export function abCompareInnerLayout(
 export function abShellKindOf(
   id: AbCompareLayoutId | LayoutTemplateId | string,
 ): AbShellKind {
-  if (id === "ab_compare_balanced" || id === "ab_compare_balanced_top") {
-    return "balanced";
-  }
+  if (String(id).startsWith("ab_compare_chart_nav")) return "chart_nav";
+  if (String(id).startsWith("ab_compare_balanced")) return "balanced";
   if (id === "ab_compare_evidence") return "evidence";
   if (id === "ab_compare_space" || id === "ab_compare_space_float") {
     return "space";
@@ -304,8 +393,15 @@ export function abLibraryVariantLabel(
       )?.label ?? "默认"
     );
   }
+  if (kind === "chart_nav") {
+    return (
+      AB_CHART_NAV_VARIANT_OPTIONS.find(
+        (o) => o.value === abChartNavVariantOf(id),
+      )?.label ?? "底栏"
+    );
+  }
   if (kind === "balanced") {
-    return abBalancedNarrativeOf(id) === "top" ? "顶结" : "底结";
+    return balancedVariantLabel(id);
   }
   if (kind === "space") {
     return abSpaceVariantOf(id) === "float" ? "浮图" : "默认";
@@ -320,10 +416,101 @@ export function abLibraryVariantLabel(
   return String(id);
 }
 
-export function abBalancedNarrativeOf(
+export function abChartNavVariantOf(
   id: AbCompareLayoutId | LayoutTemplateId | string,
-): MatrixNarrative {
-  return id === "ab_compare_balanced_top" ? "top" : "bottom";
+): AbChartNavVariant {
+  const s = String(id);
+  if (s.endsWith("_right") || s.includes("chart_nav_right")) return "right";
+  if (s.endsWith("_left") || s.includes("chart_nav_left")) return "left";
+  if (s.endsWith("_top") || s.includes("chart_nav_top")) return "top";
+  return "bottom";
+}
+
+export function abChartNavCompose(
+  variant: AbChartNavVariant = "bottom",
+): AbCompareLayoutId {
+  switch (variant) {
+    case "top":
+      return "ab_compare_chart_nav_top";
+    case "left":
+      return "ab_compare_chart_nav_left";
+    case "right":
+      return "ab_compare_chart_nav_right";
+    default:
+      return "ab_compare_chart_nav";
+  }
+}
+
+/** 并重 / A/B·并重：从布局 id 解析地图方位（左图/右图/上图） */
+export function balancedMapSideOf(
+  id: AbCompareLayoutId | LayoutTemplateId | string,
+): AbBalancedMapSide {
+  const s = String(id);
+  if (s.includes("map_top")) return "top";
+  if (s.includes("right")) return "right";
+  return "left";
+}
+
+/** @deprecated 用 balancedMapSideOf */
+export const abBalancedMapSideOf = balancedMapSideOf;
+
+/** 并重 / A/B·并重：从布局 id 解析结论位置（底结/顶结/排下） */
+export function balancedNarrativeOf(
+  id: AbCompareLayoutId | LayoutTemplateId | string,
+): AbBalancedNarr {
+  const s = String(id);
+  if (s.includes("_core")) return "core";
+  // map_balanced_top* / ab_compare_balanced_top*（不含 map_balanced_map_top）
+  if (s.includes("balanced_top")) return "top";
+  return "bottom";
+}
+
+/** @deprecated 用 balancedNarrativeOf */
+export const abBalancedNarrativeOf = balancedNarrativeOf;
+
+/** 并重族：方位 × 结论 → map_balanced* */
+export function balancedCompose(
+  side: AbBalancedMapSide = "left",
+  narr: AbBalancedNarr = "bottom",
+): LayoutTemplateId {
+  if (side === "left") {
+    if (narr === "top") return "map_balanced_top";
+    if (narr === "core") return "map_balanced_core";
+    return "map_balanced";
+  }
+  if (side === "right") {
+    if (narr === "top") return "map_balanced_top_right";
+    if (narr === "core") return "map_balanced_core_right";
+    return "map_balanced_right";
+  }
+  if (narr === "top") return "map_balanced_top_map_top";
+  if (narr === "core") return "map_balanced_core_map_top";
+  return "map_balanced_map_top";
+}
+
+/** A/B·并重：方位 × 结论 → ab_compare_balanced* */
+export function abBalancedCompose(
+  side: AbBalancedMapSide = "left",
+  narr: AbBalancedNarr = "bottom",
+): AbCompareLayoutId {
+  const inner = balancedCompose(side, narr);
+  for (const [abId, mapped] of Object.entries(AB_COMPARE_INNER)) {
+    if (mapped === inner) return abId as AbCompareLayoutId;
+  }
+  return "ab_compare_balanced";
+}
+
+/** 并重组合短标签：左图·底结 等 */
+export function balancedVariantLabel(
+  id: AbCompareLayoutId | LayoutTemplateId | string,
+): string {
+  const side =
+    AB_BALANCED_MAP_SIDE_OPTIONS.find((o) => o.value === balancedMapSideOf(id))
+      ?.label ?? "左图";
+  const narr =
+    AB_BALANCED_NARR_OPTIONS.find((o) => o.value === balancedNarrativeOf(id))
+      ?.label ?? "底结";
+  return `${side}·${narr}`;
 }
 
 export function abSpaceVariantOf(
@@ -344,7 +531,9 @@ export function abMatrixInnerOf(
 export function abCompareCompose(opts: {
   kind: AbShellKind;
   overviewVariant?: AbOverviewVariant;
-  balancedNarrative?: MatrixNarrative;
+  chartNavVariant?: AbChartNavVariant;
+  balancedSide?: AbBalancedMapSide;
+  balancedNarrative?: AbBalancedNarr | MatrixNarrative;
   spaceVariant?: AbSpaceVariant;
   matrixId?: MatrixLayoutId;
 }): AbCompareLayoutId {
@@ -366,10 +555,12 @@ export function abCompareCompose(opts: {
         default:
           return "ab_compare";
       }
-    case "balanced":
-      return opts.balancedNarrative === "top"
-        ? "ab_compare_balanced_top"
-        : "ab_compare_balanced";
+    case "chart_nav":
+      return abChartNavCompose(opts.chartNavVariant ?? "bottom");
+    case "balanced": {
+      const narr = (opts.balancedNarrative ?? "bottom") as AbBalancedNarr;
+      return abBalancedCompose(opts.balancedSide ?? "left", narr);
+    }
     case "evidence":
       return "ab_compare_evidence";
     case "space":
@@ -562,15 +753,59 @@ export const LAYOUT_TEMPLATES: Record<LayoutTemplateId, LayoutTemplate> = {
   chart_nav: {
     id: "chart_nav",
     letter: "D",
-    labelZh: "图类导航",
-    shortLabel: "图类",
-    hint: "总览变体·独立大类：上区地图+右栏；底栏左列图类、右列点选后显示对应图表",
+    labelZh: "图类 · 底栏",
+    shortLabel: "图·底",
+    hint: "上区地图+右栏（CORE/PRIORITY 下结论）；底栏左图类、右对应图卡",
     chrome: "split",
-    shellRows: "grid-rows-[auto_minmax(0,1fr)_minmax(200px,38%)]",
-    mapRailCols: "grid-cols-[minmax(0,1fr)_minmax(168px,210px)]",
+    shellRows: "grid-rows-[auto_minmax(0,1fr)_minmax(156px,30%)]",
+    mapRailCols: "grid-cols-[minmax(0,1fr)_minmax(220px,32%)]",
     chartBand: "bottom",
     chartFlow: "row",
     wrapCols: 2,
+    footer: "none",
+  },
+  chart_nav_top: {
+    id: "chart_nav_top",
+    letter: "D",
+    labelZh: "图类 · 顶栏",
+    shortLabel: "图·顶",
+    hint: "顶栏左图类右图卡；下区地图+右栏 CORE/PRIORITY（下接结论）",
+    chrome: "split",
+    shellRows: "grid-rows-[auto_minmax(156px,30%)_minmax(0,1fr)]",
+    mapRailCols: "grid-cols-[minmax(0,1fr)_minmax(220px,32%)]",
+    chartBand: "bottom",
+    chartFlow: "row",
+    wrapCols: 2,
+    footer: "none",
+  },
+  chart_nav_left: {
+    id: "chart_nav_left",
+    letter: "D",
+    labelZh: "图类 · 左列",
+    shortLabel: "图·左",
+    hint: "左图类/图卡 · 中态势图 · 右 CORE/PRIORITY+结论（左右等宽）",
+    chrome: "split",
+    shellRows: "grid-rows-[auto_minmax(0,1fr)]",
+    mapRailCols:
+      "grid-cols-[minmax(160px,22%)_minmax(0,1fr)_minmax(160px,22%)]",
+    chartBand: "sidebar-bottom",
+    chartFlow: "row",
+    wrapCols: 1,
+    footer: "none",
+  },
+  chart_nav_right: {
+    id: "chart_nav_right",
+    letter: "D",
+    labelZh: "图类 · 右列",
+    shortLabel: "图·右",
+    hint: "左 CORE/PRIORITY+结论 · 中态势图 · 右图类/图卡（左右等宽）",
+    chrome: "split",
+    shellRows: "grid-rows-[auto_minmax(0,1fr)]",
+    mapRailCols:
+      "grid-cols-[minmax(160px,22%)_minmax(0,1fr)_minmax(160px,22%)]",
+    chartBand: "sidebar-bottom",
+    chartFlow: "row",
+    wrapCols: 1,
     footer: "none",
   },
   map_balanced: {
@@ -600,6 +835,104 @@ export const LAYOUT_TEMPLATES: Record<LayoutTemplateId, LayoutTemplate> = {
     chartFlow: "row",
     wrapCols: 2,
     footer: "narrative-top",
+  },
+  map_balanced_core: {
+    id: "map_balanced_core",
+    letter: "B",
+    labelZh: "并重 · 结论贴排",
+    shortLabel: "B·排下",
+    hint: "并重子布局：结论贴在右栏 PRIORITY/排序下方，再接图卡",
+    chrome: "split",
+    shellRows: "grid-rows-[auto_minmax(0,1fr)]",
+    mapRailCols: "grid-cols-[minmax(0,1fr)_minmax(300px,44%)]",
+    chartBand: "sidebar-bottom",
+    chartFlow: "row",
+    wrapCols: 2,
+    footer: "none",
+  },
+  map_balanced_right: {
+    id: "map_balanced_right",
+    letter: "B",
+    labelZh: "并重 · 右图 · 底结",
+    shortLabel: "B·右底",
+    hint: "左栏分析+图卡，右态势图；底栏结论",
+    chrome: "split",
+    shellRows: "grid-rows-[auto_minmax(0,1fr)_auto]",
+    mapRailCols: "grid-cols-[minmax(300px,44%)_minmax(0,1fr)]",
+    chartBand: "sidebar-bottom",
+    chartFlow: "row",
+    wrapCols: 2,
+    footer: "narrative",
+  },
+  map_balanced_top_right: {
+    id: "map_balanced_top_right",
+    letter: "B",
+    labelZh: "并重 · 右图 · 顶结",
+    shortLabel: "B·右顶",
+    hint: "左栏分析+图卡，右态势图；结论置顶",
+    chrome: "split",
+    shellRows: "grid-rows-[auto_auto_minmax(0,1fr)]",
+    mapRailCols: "grid-cols-[minmax(300px,44%)_minmax(0,1fr)]",
+    chartBand: "sidebar-bottom",
+    chartFlow: "row",
+    wrapCols: 2,
+    footer: "narrative-top",
+  },
+  map_balanced_core_right: {
+    id: "map_balanced_core_right",
+    letter: "B",
+    labelZh: "并重 · 右图 · 排下",
+    shortLabel: "B·右排",
+    hint: "左栏 CORE→PRIORITY→结论→图卡，右态势图",
+    chrome: "split",
+    shellRows: "grid-rows-[auto_minmax(0,1fr)]",
+    mapRailCols: "grid-cols-[minmax(300px,44%)_minmax(0,1fr)]",
+    chartBand: "sidebar-bottom",
+    chartFlow: "row",
+    wrapCols: 2,
+    footer: "none",
+  },
+  map_balanced_map_top: {
+    id: "map_balanced_map_top",
+    letter: "B",
+    labelZh: "并重 · 上图 · 底结",
+    shortLabel: "B·上底",
+    hint: "上态势图；下左核心/排序 · 下右证据图卡；底栏结论",
+    chrome: "split",
+    shellRows: "grid-rows-[auto_minmax(0,1fr)_minmax(200px,38%)_auto]",
+    mapRailCols: "grid-cols-[minmax(200px,38%)_minmax(0,1fr)]",
+    chartBand: "sidebar-bottom",
+    chartFlow: "row",
+    wrapCols: 2,
+    footer: "narrative",
+  },
+  map_balanced_top_map_top: {
+    id: "map_balanced_top_map_top",
+    letter: "B",
+    labelZh: "并重 · 上图 · 顶结",
+    shortLabel: "B·上顶",
+    hint: "结论置顶；上态势图；下左核心/排序 · 下右证据图卡",
+    chrome: "split",
+    shellRows: "grid-rows-[auto_auto_minmax(0,1fr)_minmax(200px,38%)]",
+    mapRailCols: "grid-cols-[minmax(200px,38%)_minmax(0,1fr)]",
+    chartBand: "sidebar-bottom",
+    chartFlow: "row",
+    wrapCols: 2,
+    footer: "narrative-top",
+  },
+  map_balanced_core_map_top: {
+    id: "map_balanced_core_map_top",
+    letter: "B",
+    labelZh: "并重 · 上图 · 排下",
+    shortLabel: "B·上排",
+    hint: "上态势图；下左 CORE→PRIORITY→结论 · 下右证据图卡",
+    chrome: "split",
+    shellRows: "grid-rows-[auto_minmax(0,1fr)_minmax(220px,40%)]",
+    mapRailCols: "grid-cols-[minmax(200px,38%)_minmax(0,1fr)]",
+    chartBand: "sidebar-bottom",
+    chartFlow: "row",
+    wrapCols: 2,
+    footer: "none",
   },
   chart_dominant: {
     id: "chart_dominant",
@@ -713,12 +1046,68 @@ export const LAYOUT_TEMPLATES: Record<LayoutTemplateId, LayoutTemplate> = {
     wrapCols: 1,
     footer: "none",
   },
+  ab_compare_chart_nav: {
+    id: "ab_compare_chart_nav",
+    letter: "E",
+    labelZh: "A/B · 图类 · 底栏",
+    shortLabel: "A/B图底",
+    hint: "两侧同构图类·底栏",
+    chrome: "ab_pair",
+    shellRows: "grid-rows-[auto_minmax(0,1fr)]",
+    mapRailCols: "grid-cols-2",
+    chartBand: "bottom",
+    chartFlow: "row",
+    wrapCols: 2,
+    footer: "none",
+  },
+  ab_compare_chart_nav_top: {
+    id: "ab_compare_chart_nav_top",
+    letter: "E",
+    labelZh: "A/B · 图类 · 顶栏",
+    shortLabel: "A/B图顶",
+    hint: "两侧同构图类·顶栏",
+    chrome: "ab_pair",
+    shellRows: "grid-rows-[auto_minmax(0,1fr)]",
+    mapRailCols: "grid-cols-2",
+    chartBand: "bottom",
+    chartFlow: "row",
+    wrapCols: 2,
+    footer: "none",
+  },
+  ab_compare_chart_nav_left: {
+    id: "ab_compare_chart_nav_left",
+    letter: "E",
+    labelZh: "A/B · 图类 · 左列",
+    shortLabel: "A/B图左",
+    hint: "两侧同构图类·左列",
+    chrome: "ab_pair",
+    shellRows: "grid-rows-[auto_minmax(0,1fr)]",
+    mapRailCols: "grid-cols-2",
+    chartBand: "sidebar-bottom",
+    chartFlow: "row",
+    wrapCols: 1,
+    footer: "none",
+  },
+  ab_compare_chart_nav_right: {
+    id: "ab_compare_chart_nav_right",
+    letter: "E",
+    labelZh: "A/B · 图类 · 右列",
+    shortLabel: "A/B图右",
+    hint: "两侧同构图类·右列",
+    chrome: "ab_pair",
+    shellRows: "grid-rows-[auto_minmax(0,1fr)]",
+    mapRailCols: "grid-cols-2",
+    chartBand: "sidebar-bottom",
+    chartFlow: "row",
+    wrapCols: 1,
+    footer: "none",
+  },
   ab_compare_balanced: {
     id: "ab_compare_balanced",
     letter: "E",
-    labelZh: "A/B · 并重 · 底结",
-    shortLabel: "A/B并底",
-    hint: "两侧同构并重壳：右栏分析+图卡，底栏结论",
+    labelZh: "A/B · 并重 · 左图·底结",
+    shortLabel: "A/B左底",
+    hint: "两侧同构并重·左图底结",
     chrome: "ab_pair",
     shellRows: "grid-rows-[auto_minmax(0,1fr)]",
     mapRailCols: "grid-cols-2",
@@ -730,9 +1119,9 @@ export const LAYOUT_TEMPLATES: Record<LayoutTemplateId, LayoutTemplate> = {
   ab_compare_balanced_top: {
     id: "ab_compare_balanced_top",
     letter: "E",
-    labelZh: "A/B · 并重 · 顶结",
-    shortLabel: "A/B并顶",
-    hint: "两侧同构并重壳：右栏分析+图卡，标题下结论",
+    labelZh: "A/B · 并重 · 左图·顶结",
+    shortLabel: "A/B左顶",
+    hint: "两侧同构并重·左图顶结",
     chrome: "ab_pair",
     shellRows: "grid-rows-[auto_minmax(0,1fr)]",
     mapRailCols: "grid-cols-2",
@@ -740,6 +1129,104 @@ export const LAYOUT_TEMPLATES: Record<LayoutTemplateId, LayoutTemplate> = {
     chartFlow: "row",
     wrapCols: 2,
     footer: "narrative-top",
+  },
+  ab_compare_balanced_core: {
+    id: "ab_compare_balanced_core",
+    letter: "E",
+    labelZh: "A/B · 并重 · 左图·排下",
+    shortLabel: "A/B左排",
+    hint: "两侧同构并重·左图排下",
+    chrome: "ab_pair",
+    shellRows: "grid-rows-[auto_minmax(0,1fr)]",
+    mapRailCols: "grid-cols-2",
+    chartBand: "sidebar-bottom",
+    chartFlow: "row",
+    wrapCols: 2,
+    footer: "none",
+  },
+  ab_compare_balanced_right: {
+    id: "ab_compare_balanced_right",
+    letter: "E",
+    labelZh: "A/B · 并重 · 右图·底结",
+    shortLabel: "A/B右底",
+    hint: "两侧同构并重·右图底结",
+    chrome: "ab_pair",
+    shellRows: "grid-rows-[auto_minmax(0,1fr)]",
+    mapRailCols: "grid-cols-2",
+    chartBand: "sidebar-bottom",
+    chartFlow: "row",
+    wrapCols: 2,
+    footer: "narrative",
+  },
+  ab_compare_balanced_top_right: {
+    id: "ab_compare_balanced_top_right",
+    letter: "E",
+    labelZh: "A/B · 并重 · 右图·顶结",
+    shortLabel: "A/B右顶",
+    hint: "两侧同构并重·右图顶结",
+    chrome: "ab_pair",
+    shellRows: "grid-rows-[auto_minmax(0,1fr)]",
+    mapRailCols: "grid-cols-2",
+    chartBand: "sidebar-bottom",
+    chartFlow: "row",
+    wrapCols: 2,
+    footer: "narrative-top",
+  },
+  ab_compare_balanced_core_right: {
+    id: "ab_compare_balanced_core_right",
+    letter: "E",
+    labelZh: "A/B · 并重 · 右图·排下",
+    shortLabel: "A/B右排",
+    hint: "两侧同构并重·右图排下",
+    chrome: "ab_pair",
+    shellRows: "grid-rows-[auto_minmax(0,1fr)]",
+    mapRailCols: "grid-cols-2",
+    chartBand: "sidebar-bottom",
+    chartFlow: "row",
+    wrapCols: 2,
+    footer: "none",
+  },
+  ab_compare_balanced_map_top: {
+    id: "ab_compare_balanced_map_top",
+    letter: "E",
+    labelZh: "A/B · 并重 · 上图·底结",
+    shortLabel: "A/B上底",
+    hint: "两侧同构并重·上图底结（下左核心·下右证据）",
+    chrome: "ab_pair",
+    shellRows: "grid-rows-[auto_minmax(0,1fr)]",
+    mapRailCols: "grid-cols-2",
+    chartBand: "sidebar-bottom",
+    chartFlow: "row",
+    wrapCols: 2,
+    footer: "narrative",
+  },
+  ab_compare_balanced_top_map_top: {
+    id: "ab_compare_balanced_top_map_top",
+    letter: "E",
+    labelZh: "A/B · 并重 · 上图·顶结",
+    shortLabel: "A/B上顶",
+    hint: "两侧同构并重·上图顶结（下左核心·下右证据）",
+    chrome: "ab_pair",
+    shellRows: "grid-rows-[auto_minmax(0,1fr)]",
+    mapRailCols: "grid-cols-2",
+    chartBand: "sidebar-bottom",
+    chartFlow: "row",
+    wrapCols: 2,
+    footer: "narrative-top",
+  },
+  ab_compare_balanced_core_map_top: {
+    id: "ab_compare_balanced_core_map_top",
+    letter: "E",
+    labelZh: "A/B · 并重 · 上图·排下",
+    shortLabel: "A/B上排",
+    hint: "两侧同构并重·上图排下（下左核心轨·下右证据）",
+    chrome: "ab_pair",
+    shellRows: "grid-rows-[auto_minmax(0,1fr)]",
+    mapRailCols: "grid-cols-2",
+    chartBand: "sidebar-bottom",
+    chartFlow: "row",
+    wrapCols: 2,
+    footer: "none",
   },
   ab_compare_evidence: {
     id: "ab_compare_evidence",
@@ -1031,8 +1518,18 @@ export const SWITCHABLE_LAYOUTS: LayoutTemplateId[] = [
   "map_dominant_wings",
   "map_dominant_dual_charts",
   "chart_nav",
+  "chart_nav_top",
+  "chart_nav_left",
+  "chart_nav_right",
   "map_balanced",
   "map_balanced_top",
+  "map_balanced_core",
+  "map_balanced_right",
+  "map_balanced_top_right",
+  "map_balanced_core_right",
+  "map_balanced_map_top",
+  "map_balanced_top_map_top",
+  "map_balanced_core_map_top",
   "space_first",
   "space_float_chart",
   "chart_dominant",
@@ -1082,19 +1579,31 @@ export const LAYOUT_FAMILIES: LayoutFamily[] = [
     id: "chart_nav",
     shortLabel: "图类",
     labelZh: "图类导航",
-    hint: LAYOUT_TEMPLATES.chart_nav.hint,
+    hint: "按图类点选细看；CORE/PRIORITY 下接结论；子布局可切底栏/顶栏/左列/右列",
     defaultId: "chart_nav",
-    variants: [{ id: "chart_nav", label: "图类" }],
+    variants: [
+      { id: "chart_nav", label: "底栏" },
+      { id: "chart_nav_top", label: "顶栏" },
+      { id: "chart_nav_left", label: "左列" },
+      { id: "chart_nav_right", label: "右列" },
+    ],
   },
   {
     id: "map_balanced",
     shortLabel: "并重",
     labelZh: "地图与分析并重",
-    hint: "左地图右分析+图卡；子布局切换结论底栏/置顶",
+    hint: "地图与分析+图卡；可切左图/右图/上图 × 底结/顶结/排下",
     defaultId: "map_balanced",
     variants: [
-      { id: "map_balanced", label: "底结" },
-      { id: "map_balanced_top", label: "顶结" },
+      { id: "map_balanced", label: "左图·底结" },
+      { id: "map_balanced_top", label: "左图·顶结" },
+      { id: "map_balanced_core", label: "左图·排下" },
+      { id: "map_balanced_right", label: "右图·底结" },
+      { id: "map_balanced_top_right", label: "右图·顶结" },
+      { id: "map_balanced_core_right", label: "右图·排下" },
+      { id: "map_balanced_map_top", label: "上图·底结" },
+      { id: "map_balanced_top_map_top", label: "上图·顶结" },
+      { id: "map_balanced_core_map_top", label: "上图·排下" },
     ],
   },
   {
@@ -1137,7 +1646,7 @@ export const LAYOUT_FAMILIES: LayoutFamily[] = [
     id: "ab_compare",
     shortLabel: "A/B",
     labelZh: "分组对照",
-    hint: "双栏并排；总览可切列图/下定位/两翼/双图列，并重可切底/顶结，矩阵可切分区与结论",
+    hint: "双栏并排；总览/图类/并重/证据/空间/矩阵内壳可切；图类底顶左右列，并重左/右/上图×底/顶/排下",
     defaultId: "ab_compare",
     variants: AB_COMPARE_LAYOUT_IDS.map((id) => ({
       id,

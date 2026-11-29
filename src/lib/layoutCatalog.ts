@@ -1,18 +1,23 @@
 /**
  * 布局模板库（枚举册）。
- * live 条目按 LAYOUT_FAMILIES 分类收集，与顶栏大类一一对应；
- * catalog 为文献入库、尚未接线的壳。
+ * 按 LAYOUT_FAMILIES 分类收集 live 条目，与顶栏大类一一对应。
  */
 import {
+  AB_BALANCED_MAP_SIDE_OPTIONS,
+  AB_CHART_NAV_VARIANT_OPTIONS,
   AB_SHELL_OPTIONS,
   LAYOUT_FAMILIES,
   LAYOUT_TEMPLATES,
   MATRIX_SPATIAL_IDS,
   MATRIX_SPATIAL_META,
   SWITCHABLE_LAYOUTS,
+  abChartNavVariantOf,
   abShellKindOf,
+  balancedMapSideOf,
+  balancedVariantLabel,
   layoutFamilyOf,
   matrixSpatialOf,
+  type AbBalancedMapSide,
   type AbShellKind,
   type LayoutFamily,
   type LayoutTemplate,
@@ -24,7 +29,7 @@ export type LayoutLibraryStatus = "live" | "catalog";
 
 export type LayoutLibraryEntry = {
   id: string;
-  /** 所属族（顶栏大类 id；文献入库为 catalog） */
+  /** 所属族（顶栏大类 id） */
   familyId: string;
   familyLabel: string;
   /** 族内子布局短名（顶栏二级/三级标签） */
@@ -176,10 +181,31 @@ const LAYOUT_LIBRARY_ENRICH: Record<string, Enrich> = {
   },
   chart_nav: {
     literatureNote:
-      "总览变体·独立大类：上区同总览；底栏 master-detail（左图类 / 右对应图卡）",
-    why: "图卡较多时按类别点选阅读，避免底栏横滑挤在一起",
+      "图类族·底栏：上区地图+右栏（CORE/PRIORITY 下结论）；底栏 master-detail",
+    why: "图卡较多时按类别点选阅读，右栏结论常驻",
     enableWhen: ["底栏图卡 ≥3 且需按问句/主题切换细看", "仍要常驻地图与 CORE/PRIORITY"],
     disableWhen: ["只需横滑并读全部图卡（改用总览）", "图卡极少无需分类"],
+  },
+  chart_nav_top: {
+    literatureNote:
+      "图类族·顶栏：顶区选图；下区地图+右栏 CORE/PRIORITY+结论",
+    why: "先选图类细看，再下钻地图与右栏结论",
+    enableWhen: ["开场先读图卡分类，地图核对可后置"],
+    disableWhen: ["习惯底栏选图（改用图类·底栏）"],
+  },
+  chart_nav_left: {
+    literatureNote:
+      "图类族·左列：左图类/图卡 · 中态势图 · 右 CORE/PRIORITY+结论（左右等宽）",
+    why: "选图左侧竖读，地图居中，右栏定位下接结论",
+    enableWhen: ["需侧栏分类选图且图卡竖读"],
+    disableWhen: ["习惯底/顶栏横排选图"],
+  },
+  chart_nav_right: {
+    literatureNote:
+      "图类族·右列：左 CORE/PRIORITY+结论 · 中态势图 · 右图类/图卡（左右等宽）",
+    why: "定位结论靠左，选图右侧竖读，地图居中",
+    enableWhen: ["需侧栏分类选图且图卡竖读、定位宜靠左"],
+    disableWhen: ["习惯左列选图或底/顶栏横排"],
   },
   space_first: {
     literatureNote: "地理主视图 + 按需细节抽屉（declutter / focus+context）",
@@ -212,6 +238,49 @@ const LAYOUT_LIBRARY_ENRICH: Record<string, Enrich> = {
     why: "先读结论再下钻地图与证据时使用",
     enableWhen: ["需要开场先看见结论", "仍保留并重的右栏分析+图卡"],
     disableWhen: ["结论宜垫后、先看空间几何（改用 B 并重底栏结论）"],
+  },
+  map_balanced_core: {
+    literatureNote:
+      "并重 B 子布局：结论贴在右栏 PRIORITY/排序下方，再接图卡（无底/顶结论条）",
+    why: "读完排序后立刻看到结论，再下钻图卡",
+    enableWhen: ["结论宜贴排序栏", "仍要右栏图卡"],
+    disableWhen: ["结论宜底栏或标题置顶"],
+  },
+  map_balanced_right: {
+    literatureNote: "并重镜像：左栏分析+图卡 · 右态势图 · 底栏结论",
+    why: "先读分析与图卡，再核对右侧地图",
+    enableWhen: ["分析栏宜靠左、地图核对靠右"],
+    disableWhen: ["习惯左图右栏"],
+  },
+  map_balanced_top_right: {
+    literatureNote: "并重镜像：左栏分析+图卡 · 右态势图 · 标题下结论",
+    why: "结论置顶 + 分析靠左 + 地图靠右",
+    enableWhen: ["开场先读结论且分析宜靠左"],
+    disableWhen: ["结论宜垫后或地图宜靠左"],
+  },
+  map_balanced_core_right: {
+    literatureNote: "并重镜像：左栏 CORE→PRIORITY→结论→图卡 · 右态势图",
+    why: "排序下结论靠左常驻，地图右侧核对",
+    enableWhen: ["结论贴排序且分析宜靠左"],
+    disableWhen: ["结论宜底栏/置顶或地图宜靠左"],
+  },
+  map_balanced_map_top: {
+    literatureNote: "并重上图：上态势图 · 下左核心/排序 · 下右证据 · 底栏结论",
+    why: "先看空间全貌，再左右并读核心与证据",
+    enableWhen: ["地图宜占上半屏，核心与图卡宜左右并读"],
+    disableWhen: ["分析宜与地图左右并排"],
+  },
+  map_balanced_top_map_top: {
+    literatureNote: "并重上图：结论置顶 · 上态势图 · 下左核心/排序 · 下右证据",
+    why: "结论先行后看地图，再左右读核心与证据",
+    enableWhen: ["结论置顶且地图宜在上"],
+    disableWhen: ["结论宜垫后或地图宜侧栏"],
+  },
+  map_balanced_core_map_top: {
+    literatureNote: "并重上图：上态势图 · 下左 CORE→PRIORITY→结论 · 下右证据",
+    why: "地图在上，核心轨与证据左右并读",
+    enableWhen: ["地图宜在上且结论贴排序"],
+    disableWhen: ["结论宜底栏/置顶或地图宜侧栏"],
   },
   chart_matrix: {
     preferredChartTopics: [
@@ -280,19 +349,101 @@ const LAYOUT_LIBRARY_ENRICH: Record<string, Enrich> = {
     enableWhen: ["A/B 总览对照且图卡宜左右分列"],
     disableWhen: ["只需底栏横滑默认总览"],
   },
+  ab_compare_chart_nav: {
+    preferredChartTopics: ["rank", "bearing", "unit-xy", "evidence", "aim"],
+    literatureNote: "分组对照族 · 图类：两侧同构 chart_nav（底栏）",
+    why: "对照两侧按图类点选细读的差异",
+    enableWhen: ["A/B 对照且图卡需分类点选"],
+    disableWhen: ["只需横滑并读或空间对照"],
+  },
+  ab_compare_chart_nav_top: {
+    preferredChartTopics: ["rank", "bearing", "unit-xy", "evidence", "aim"],
+    literatureNote: "分组对照族 · 图类：两侧同构 chart_nav_top（顶栏）",
+    why: "A/B 图类且开场先选图",
+    enableWhen: ["A/B 图类顶栏"],
+    disableWhen: ["习惯底栏选图"],
+  },
+  ab_compare_chart_nav_left: {
+    preferredChartTopics: ["rank", "bearing", "unit-xy", "evidence", "aim"],
+    literatureNote: "分组对照族 · 图类：两侧同构 chart_nav_left（左列）",
+    why: "A/B 图类左列选图",
+    enableWhen: ["A/B 图类且选图宜靠左"],
+    disableWhen: ["习惯右列或底/顶栏"],
+  },
+  ab_compare_chart_nav_right: {
+    preferredChartTopics: ["rank", "bearing", "unit-xy", "evidence", "aim"],
+    literatureNote: "分组对照族 · 图类：两侧同构 chart_nav_right（右列）",
+    why: "A/B 图类右列选图",
+    enableWhen: ["A/B 图类且选图宜靠右"],
+    disableWhen: ["习惯左列或底/顶栏"],
+  },
   ab_compare_balanced: {
     preferredChartTopics: ["aim", "pair-range", "rank", "evidence"],
-    literatureNote: "分组对照族 · 并重子分支：两侧同构 map_balanced（底结）",
+    literatureNote: "分组对照族 · 并重：两侧同构 map_balanced（左图·底结）",
     why: "对照两侧结论条与右栏分析+图卡差异",
     enableWhen: ["A/B 对照且结论/右栏并读更重要"],
     disableWhen: ["只需对照空间几何或底栏多图"],
   },
   ab_compare_balanced_top: {
     preferredChartTopics: ["aim", "pair-range", "rank", "evidence"],
-    literatureNote: "分组对照族 · 并重子分支：两侧同构 map_balanced_top",
+    literatureNote: "分组对照族 · 并重：两侧同构 map_balanced_top（左图·顶结）",
     why: "A/B 对照且两侧结论宜置顶",
     enableWhen: ["A/B 并重且开场先读结论"],
     disableWhen: ["结论宜垫后"],
+  },
+  ab_compare_balanced_core: {
+    preferredChartTopics: ["aim", "pair-range", "rank", "evidence"],
+    literatureNote: "分组对照族 · 并重：两侧同构 map_balanced_core（左图·排下）",
+    why: "A/B 对照且结论贴排序",
+    enableWhen: ["A/B 并重且结论宜贴 PRIORITY"],
+    disableWhen: ["结论宜底栏或置顶"],
+  },
+  ab_compare_balanced_right: {
+    preferredChartTopics: ["aim", "pair-range", "rank", "evidence"],
+    literatureNote: "分组对照族 · 并重：两侧同构 map_balanced_right（右图·底结）",
+    why: "A/B 对照且分析靠左、地图靠右",
+    enableWhen: ["A/B 并重且分析宜靠左"],
+    disableWhen: ["地图宜靠左"],
+  },
+  ab_compare_balanced_top_right: {
+    preferredChartTopics: ["aim", "pair-range", "rank", "evidence"],
+    literatureNote:
+      "分组对照族 · 并重：两侧同构 map_balanced_top_right（右图·顶结）",
+    why: "A/B 对照：结论置顶 + 右图",
+    enableWhen: ["A/B 并重顶结且分析宜靠左"],
+    disableWhen: ["结论宜垫后或地图宜靠左"],
+  },
+  ab_compare_balanced_core_right: {
+    preferredChartTopics: ["aim", "pair-range", "rank", "evidence"],
+    literatureNote:
+      "分组对照族 · 并重：两侧同构 map_balanced_core_right（右图·排下）",
+    why: "A/B 对照：排下 + 右图",
+    enableWhen: ["A/B 并重排下且分析宜靠左"],
+    disableWhen: ["结论宜底栏/置顶或地图宜靠左"],
+  },
+  ab_compare_balanced_map_top: {
+    preferredChartTopics: ["aim", "pair-range", "rank", "evidence"],
+    literatureNote:
+      "分组对照族 · 并重：两侧同构 map_balanced_map_top（上图·底结，下左核心·下右证据）",
+    why: "A/B 对照且地图在上、核心与证据左右并读",
+    enableWhen: ["A/B 并重且地图宜在上"],
+    disableWhen: ["地图宜侧栏"],
+  },
+  ab_compare_balanced_top_map_top: {
+    preferredChartTopics: ["aim", "pair-range", "rank", "evidence"],
+    literatureNote:
+      "分组对照族 · 并重：两侧同构 map_balanced_top_map_top（上图·顶结）",
+    why: "A/B 对照：顶结 + 上图",
+    enableWhen: ["A/B 并重顶结且地图宜在上"],
+    disableWhen: ["结论宜垫后或地图宜侧栏"],
+  },
+  ab_compare_balanced_core_map_top: {
+    preferredChartTopics: ["aim", "pair-range", "rank", "evidence"],
+    literatureNote:
+      "分组对照族 · 并重：两侧同构 map_balanced_core_map_top（上图·排下）",
+    why: "A/B 对照：排下 + 上图",
+    enableWhen: ["A/B 并重排下且地图宜在上"],
+    disableWhen: ["结论宜底栏/置顶或地图宜侧栏"],
   },
   ab_compare_evidence: {
     taskFit: ["threat", "intent"],
@@ -329,99 +480,6 @@ const LAYOUT_LIBRARY_ENRICH: Record<string, Enrich> = {
   },
 };
 
-const CATALOG_ONLY: LayoutLibraryEntry[] = [
-  {
-    id: "brief_strip",
-    familyId: "catalog",
-    familyLabel: "文献入库（未接线）",
-    variantLabel: "摘要",
-    labelZh: "指挥摘要条",
-    shortLabel: "摘要",
-    hint: "顶栏结论一句 + 中部地图 + 底部精简图卡",
-    status: "catalog",
-    taskFit: ["both"],
-    preferredChartTopics: ["rank", "bearing", "evidence"],
-    literatureNote: "Commander brief / mission box-score：先一句话再下钻",
-    why: "汇报或快速建立共同图景；图卡只保留 2～3 张高适切",
-    enableWhen: ["汇报 / 共同图景建立", "只需极少高适切图卡"],
-    disableWhen: ["需要深挖多证据维", "摘要句无法由数据支撑"],
-  },
-  {
-    id: "map_timeline",
-    familyId: "catalog",
-    familyLabel: "文献入库（未接线）",
-    variantLabel: "时序",
-    labelZh: "地图×时间轴",
-    shortLabel: "时序",
-    hint: "Where + When + What：空间、时间、属性三分联动",
-    status: "catalog",
-    taskFit: ["intent", "both"],
-    preferredChartTopics: [
-      "action-timeline",
-      "air",
-      "island-range",
-      "bearing-alt-heat",
-    ],
-    literatureNote: "C2 四维显示：geospatial + temporal horizons",
-    why: "跨切片看阶段迁移、在空与距岛变化时使用",
-    enableWhen: ["有可靠时间/阶段序列", "需要空间—时间—属性对照"],
-    disableWhen: ["无事件时间戳却硬上时间轴"],
-  },
-  {
-    id: "relation_split",
-    familyId: "catalog",
-    familyLabel: "文献入库（未接线）",
-    variantLabel: "关系",
-    labelZh: "地图×关系流向",
-    shortLabel: "关系",
-    hint: "左地图作战轴，右栏桑基/关系矩阵独占",
-    status: "catalog",
-    taskFit: ["intent"],
-    preferredChartTopics: ["aim", "action-matrix", "heading", "pair-range"],
-    literatureNote: "地理视图与关系/逻辑视图分屏联动",
-    why: "意图任务要回答「谁指向谁」时，避免关系图被挤在底栏",
-    enableWhen: ["存在显式发起→目标关系", "意图任务以关系核查为主"],
-    disableWhen: ["无关系记录、仅有坐标"],
-  },
-  {
-    id: "assessment_board",
-    familyId: "catalog",
-    familyLabel: "文献入库（未接线）",
-    variantLabel: "评估",
-    labelZh: "评估矩阵台",
-    shortLabel: "评估",
-    hint: "主区威胁矩阵/排序，地图缩为核对窗",
-    status: "catalog",
-    taskFit: ["threat"],
-    preferredChartTopics: ["rank", "urgent-near", "evidence", "force-balance"],
-    literatureNote: "IPB / assessment dashboard：步骤化评估面板",
-    why: "威胁筛排与分档为主，空间只作 Verify",
-    enableWhen: ["威胁优先级 / 分档为当前决策目标"],
-    disableWhen: ["当前目标是意图指向而非威胁筛排"],
-  },
-  {
-    id: "matrix_rail",
-    familyId: "catalog",
-    familyLabel: "文献入库（未接线）",
-    variantLabel: "侧轨",
-    labelZh: "矩阵侧轨",
-    shortLabel: "侧轨",
-    hint: "地图主画布，右侧固定威胁×距离或目标×等级矩阵",
-    status: "catalog",
-    taskFit: ["threat"],
-    preferredChartTopics: [
-      "urgent-near",
-      "rank",
-      "island-range",
-      "action-matrix",
-    ],
-    literatureNote: "主地理图 + 持久评估轨（status / matrix rail）",
-    why: "浏览地图时仍保持「谁急且近」可见，减少模式来回切",
-    enableWhen: ["浏览地图时需常驻「谁急且近」"],
-    disableWhen: ["侧轨与底栏图卡内容重复"],
-  },
-];
-
 function liveEntryFromFamily(
   family: LayoutFamily,
   variant: { id: LayoutTemplateId; label: string },
@@ -436,11 +494,20 @@ function liveEntryFromFamily(
     ? (LAYOUT_LIBRARY_ENRICH.ab_compare_matrix ?? {})
     : {};
 
+  const variantLabel =
+    family.id === "map_balanced"
+      ? balancedVariantLabel(variant.id)
+      : family.id === "chart_nav"
+        ? (AB_CHART_NAV_VARIANT_OPTIONS.find(
+            (o) => o.value === abChartNavVariantOf(variant.id),
+          )?.label ?? variant.label)
+        : variant.label;
+
   return {
     id: variant.id,
     familyId: family.id,
     familyLabel: family.labelZh,
-    variantLabel: variant.label,
+    variantLabel,
     labelZh: t.labelZh,
     shortLabel: t.shortLabel,
     hint: t.hint,
@@ -484,11 +551,8 @@ function buildLiveLibrary(): LayoutLibraryEntry[] {
   );
 }
 
-/** 全库：先按顶栏七族收集 live，再附文献入库 */
-export const LAYOUT_LIBRARY: LayoutLibraryEntry[] = [
-  ...buildLiveLibrary(),
-  ...CATALOG_ONLY,
-];
+/** 全库：按顶栏大类收集已接线 live 条目 */
+export const LAYOUT_LIBRARY: LayoutLibraryEntry[] = buildLiveLibrary();
 
 export function liveLayoutTemplates(): LayoutTemplate[] {
   return SWITCHABLE_LAYOUTS.map((id) => LAYOUT_TEMPLATES[id]);
@@ -504,7 +568,7 @@ export function layoutLibraryEntry(id: string): LayoutLibraryEntry | undefined {
   return LAYOUT_LIBRARY.find((e) => e.id === id);
 }
 
-/** 按现行顶栏族分类收集（末尾附文献入库） */
+/** 按现行顶栏族分类收集 */
 export function groupLayoutLibraryByFamily(
   entries: LayoutLibraryEntry[] = LAYOUT_LIBRARY,
 ): LayoutLibraryFamilyGroup[] {
@@ -523,18 +587,6 @@ export function groupLayoutLibraryByFamily(
       hint: family.hint,
       status: "live",
       entries: list,
-    });
-  }
-
-  const catalogEntries = entries.filter((e) => e.status === "catalog");
-  if (catalogEntries.length) {
-    groups.push({
-      familyId: "catalog",
-      shortLabel: "文献",
-      labelZh: "文献入库（未接线）",
-      hint: "已枚举意图，顶栏尚未可切换；预览用系统壳视觉语言",
-      status: "catalog",
-      entries: catalogEntries,
     });
   }
 
@@ -570,19 +622,91 @@ function branchEntriesForAb(
   return entries.filter((e) => abShellKindOf(e.id) === kind);
 }
 
+function branchEntriesForBalancedSide(
+  entries: LayoutLibraryEntry[],
+  side: AbBalancedMapSide,
+): LayoutLibraryEntry[] {
+  return entries.filter(
+    (e) => balancedMapSideOf(e.templateId ?? e.id) === side,
+  );
+}
+
 export function groupLayoutLibraryTree(
   entries: LayoutLibraryEntry[] = LAYOUT_LIBRARY,
 ): LayoutLibraryTreeFamily[] {
   return groupLayoutLibraryByFamily(entries).map((g) => {
     if (g.familyId === "ab_compare") {
-      const branches: LayoutLibraryTreeBranch[] = AB_SHELL_OPTIONS.map(
-        (opt) => ({
+      const branches: LayoutLibraryTreeBranch[] = [];
+      for (const opt of AB_SHELL_OPTIONS) {
+        const shellEntries = branchEntriesForAb(g.entries, opt.kind);
+        if (!shellEntries.length) continue;
+        if (opt.kind === "balanced") {
+          for (const side of AB_BALANCED_MAP_SIDE_OPTIONS) {
+            const sideEntries = branchEntriesForBalancedSide(
+              shellEntries,
+              side.value,
+            );
+            if (!sideEntries.length) continue;
+            branches.push({
+              id: `ab-balanced-${side.value}`,
+              label: `并重 · ${side.label}`,
+              hint: `A/B 并重 · ${side.label} × 底/顶/排下`,
+              entries: sideEntries,
+            });
+          }
+          continue;
+        }
+        if (opt.kind === "chart_nav") {
+          branches.push({
+            id: `ab-${opt.kind}`,
+            label: opt.label,
+            hint: `A/B 内壳 · ${opt.label}（底栏/顶栏/左列/右列）`,
+            entries: shellEntries,
+          });
+          continue;
+        }
+        branches.push({
           id: `ab-${opt.kind}`,
           label: opt.label,
           hint: `A/B 内壳 · ${opt.label}`,
-          entries: branchEntriesForAb(g.entries, opt.kind),
-        }),
-      ).filter((b) => b.entries.length > 0);
+          entries: shellEntries,
+        });
+      }
+      return { ...g, branches, entries: g.entries };
+    }
+
+    if (g.familyId === "map_balanced") {
+      const branches: LayoutLibraryTreeBranch[] =
+        AB_BALANCED_MAP_SIDE_OPTIONS.map((side) => ({
+          id: `bal-${side.value}`,
+          label: side.label,
+          hint: `并重 · ${side.label} × 底结/顶结/排下`,
+          entries: branchEntriesForBalancedSide(g.entries, side.value),
+        })).filter((b) => b.entries.length > 0);
+      return { ...g, branches, entries: g.entries };
+    }
+
+    if (g.familyId === "chart_nav") {
+      const branches: LayoutLibraryTreeBranch[] = [
+        {
+          id: "cn-band",
+          label: "底/顶栏",
+          hint: "图类横排选图（底栏 / 顶栏）",
+          entries: g.entries.filter((e) => {
+            const v = abChartNavVariantOf(e.templateId ?? e.id);
+            return v === "bottom" || v === "top";
+          }),
+        },
+        {
+          id: "cn-column",
+          label: "左/右列",
+          hint: "图类侧栏竖读选图（左列 / 右列）",
+          entries: g.entries.filter((e) => {
+            const v = abChartNavVariantOf(e.templateId ?? e.id);
+            return v === "left" || v === "right";
+          }),
+        },
+      ].filter((b) => b.entries.length > 0);
       return { ...g, branches, entries: g.entries };
     }
 

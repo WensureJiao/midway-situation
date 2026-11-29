@@ -53,22 +53,74 @@ export function SystemLayoutPreview({
     </div>
   );
 
+  const isChartNavFamily =
+    layoutId === "chart_nav" ||
+    layoutId === "chart_nav_top" ||
+    layoutId === "chart_nav_left" ||
+    layoutId === "chart_nav_right";
+  const isChartNavColumn =
+    layoutId === "chart_nav_left" || layoutId === "chart_nav_right";
+  const balancedCorePreview =
+    layoutId === "map_balanced_core" ||
+    layoutId === "map_balanced_core_right" ||
+    layoutId === "map_balanced_core_map_top";
+
+  const railConclusionStub = (
+    tall?: boolean,
+  ) => (
+    <div
+      className={`shrink-0 border-t-2 border-[var(--accent)] px-1 py-1 ${
+        tall ? "min-h-[4.5rem] basis-[42%]" : "min-h-[2.75rem]"
+      }`}
+    >
+      <div className="text-[7px] font-bold text-[var(--accent)]">结论</div>
+      <div className="mt-0.5 h-2 rounded bg-[var(--panel-3)]" />
+      <div className="mt-0.5 h-2 rounded bg-[var(--panel-3)]" />
+      {tall ? (
+        <>
+          <div className="mt-0.5 h-2 rounded bg-[var(--panel-3)]" />
+          <div className="mt-0.5 h-2 w-4/5 rounded bg-[var(--panel-3)]" />
+        </>
+      ) : null}
+      <div className="mt-0.5 h-2 w-3/4 rounded bg-[var(--panel-3)]" />
+    </div>
+  );
+
   const rail = (
-    <aside className="flex min-h-0 flex-col divide-y divide-[var(--line)] bg-[var(--panel-2)]/50">
-      <div className="space-y-0.5 p-1">
-        <div className="text-[8px] font-semibold uppercase tracking-wide text-[var(--muted)]">
-          CORE
+    <aside
+      className={`flex min-h-0 flex-col bg-[var(--panel-2)]/50 ${
+        isChartNavFamily || balancedCorePreview
+          ? "overflow-hidden"
+          : "divide-y divide-[var(--line)]"
+      }`}
+    >
+      <div
+        className={`min-h-0 ${
+          isChartNavFamily || balancedCorePreview
+            ? "flex flex-1 flex-col divide-y divide-[var(--line)] overflow-hidden"
+            : "contents"
+        }`}
+      >
+        <div className="space-y-0.5 p-1">
+          <div className="text-[8px] font-semibold uppercase tracking-wide text-[var(--muted)]">
+            CORE
+          </div>
+          <div className="h-4 rounded bg-[var(--accent)]/80" />
+          <div className="h-2 rounded bg-[var(--panel-3)] text-center text-[6px] text-[var(--muted)]">
+            定位
+          </div>
         </div>
-        <div className="h-4 rounded bg-[var(--accent)]/80" />
-      </div>
-      <div className="space-y-0.5 p-1">
-        <div className="text-[8px] font-semibold uppercase tracking-wide text-[var(--muted)]">
-          PRIORITY
+        <div className="min-h-0 flex-1 space-y-0.5 overflow-hidden p-1">
+          <div className="text-[8px] font-semibold uppercase tracking-wide text-[var(--muted)]">
+            PRIORITY
+          </div>
+          <div className="h-2 rounded bg-[var(--panel-3)]" />
+          <div className="h-2 rounded bg-[var(--panel-3)]" />
+          <div className="h-2 w-2/3 rounded bg-[var(--panel-3)]" />
         </div>
-        <div className="h-2 rounded bg-[var(--panel-3)]" />
-        <div className="h-2 rounded bg-[var(--panel-3)]" />
-        <div className="h-2 w-2/3 rounded bg-[var(--panel-3)]" />
+        {balancedCorePreview ? railConclusionStub() : null}
       </div>
+      {isChartNavFamily ? railConclusionStub(isChartNavColumn) : null}
     </aside>
   );
 
@@ -442,9 +494,40 @@ export function SystemLayoutPreview({
   }
 
   const wideRail =
-    layoutId === "map_balanced" || layoutId === "map_balanced_top";
-  const balancedTop = layoutId === "map_balanced_top";
-  const chartNav = layoutId === "chart_nav";
+    layoutId === "map_balanced" ||
+    layoutId === "map_balanced_top" ||
+    layoutId === "map_balanced_core" ||
+    layoutId === "map_balanced_right" ||
+    layoutId === "map_balanced_top_right" ||
+    layoutId === "map_balanced_core_right" ||
+    layoutId === "map_balanced_map_top" ||
+    layoutId === "map_balanced_top_map_top" ||
+    layoutId === "map_balanced_core_map_top";
+  const balancedTop =
+    layoutId === "map_balanced_top" ||
+    layoutId === "map_balanced_top_right" ||
+    layoutId === "map_balanced_top_map_top";
+  const balancedCore =
+    layoutId === "map_balanced_core" ||
+    layoutId === "map_balanced_core_right" ||
+    layoutId === "map_balanced_core_map_top";
+  const balancedMapRight =
+    layoutId === "map_balanced_right" ||
+    layoutId === "map_balanced_top_right" ||
+    layoutId === "map_balanced_core_right";
+  const balancedMapTop =
+    layoutId === "map_balanced_map_top" ||
+    layoutId === "map_balanced_top_map_top" ||
+    layoutId === "map_balanced_core_map_top";
+  const chartNav =
+    layoutId === "chart_nav" ||
+    layoutId === "chart_nav_top" ||
+    layoutId === "chart_nav_left" ||
+    layoutId === "chart_nav_right";
+  const chartNavTop = layoutId === "chart_nav_top";
+  const chartNavLeft = layoutId === "chart_nav_left";
+  const chartNavRight = layoutId === "chart_nav_right";
+  const chartNavColumn = chartNavLeft || chartNavRight;
   const overviewStack =
     layoutId === "map_dominant_stack" ||
     layoutId === "map_dominant_stack_left" ||
@@ -465,7 +548,7 @@ export function SystemLayoutPreview({
   const narrTop =
     (wideRail && balancedTop) ||
     (matrix && mxSplit?.narrative === "top");
-  const showNarr = wideRail || matrix;
+  const showNarr = (wideRail && !balancedCore) || matrix;
   const narrativeBar = (
     <div
       className={`flex shrink-0 items-center gap-1 bg-[var(--panel-2)] px-1.5 py-1 ${
@@ -706,16 +789,146 @@ export function SystemLayoutPreview({
     );
   }
 
+  if (balancedMapTop) {
+    return (
+      <div className={`${shell} relative flex flex-col bg-[var(--panel)]`}>
+        {title}
+        {showNarr && narrTop ? narrativeBar : null}
+        <div className="relative min-h-0 flex-[1.2] border-b border-[var(--line)]">
+          {mapFill}
+        </div>
+        <div
+          className={`grid min-h-0 flex-1 grid-cols-[minmax(0,0.4fr)_minmax(0,1fr)] overflow-hidden ${
+            compact ? "min-h-[2.5rem]" : "min-h-[36%]"
+          }`}
+        >
+          <div className="min-h-0 overflow-hidden border-r border-[var(--line)]">
+            {rail}
+          </div>
+          <div className="min-h-0 overflow-hidden">{chartStrip(2)}</div>
+        </div>
+        {showNarr && !narrTop ? narrativeBar : null}
+      </div>
+    );
+  }
+
+  if (chartNavColumn) {
+    const navCol = (
+      <div
+        className={`grid min-h-0 grid-rows-[0.36fr_minmax(0,1fr)] gap-0.5 p-0.5 ${
+          chartNavRight
+            ? "border-l border-[var(--line)]"
+            : "border-r border-[var(--line)]"
+        }`}
+      >
+        <div className="space-y-0.5 overflow-hidden rounded bg-[var(--panel-2)]/60 p-0.5 ring-1 ring-[var(--line)]">
+          <div className="px-0.5 text-[7px] font-semibold uppercase tracking-wide text-[var(--muted)]">
+            图类
+          </div>
+          {["威胁排序", "敌我落点", "方位"].map((label, i) => (
+            <div
+              key={label}
+              className={`truncate rounded px-1 py-0.5 text-[7px] ${
+                i === 0
+                  ? "bg-[var(--accent)] font-semibold text-[var(--accent-fg)]"
+                  : "bg-[var(--panel)] text-[var(--ink)] ring-1 ring-[var(--line)]"
+              }`}
+            >
+              {label}
+            </div>
+          ))}
+        </div>
+        <div className="flex min-h-0 flex-col gap-0.5 overflow-hidden rounded bg-[var(--panel-2)]/40 p-0.5 ring-1 ring-[var(--line)]">
+          <div className="truncate px-0.5 text-[7px] font-semibold text-[var(--ink)]">
+            威胁排序
+          </div>
+          <div className="min-h-0 flex-1 rounded-sm bg-[var(--panel-3)]" />
+          <div className="min-h-0 flex-1 rounded-sm bg-[var(--panel-3)]" />
+        </div>
+      </div>
+    );
+    const railCol = (
+      <div
+        className={`overflow-hidden ${
+          chartNavRight
+            ? "border-r border-[var(--line)]"
+            : "border-l border-[var(--line)]"
+        }`}
+      >
+        {rail}
+      </div>
+    );
+    return (
+      <div className={`${shell} relative flex flex-col bg-[var(--panel)]`}>
+        {title}
+        <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,0.22fr)_minmax(0,1fr)_minmax(0,0.22fr)] overflow-hidden">
+          {chartNavRight ? (
+            <>
+              {railCol}
+              <div className="relative min-h-0">{mapFill}</div>
+              {navCol}
+            </>
+          ) : (
+            <>
+              {navCol}
+              <div className="relative min-h-0">{mapFill}</div>
+              {railCol}
+            </>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  const chartNavBand = (
+    <div
+      className={`grid shrink-0 grid-cols-[0.28fr_minmax(0,1fr)] gap-0.5 overflow-hidden p-0.5 ${
+        chartNavTop
+          ? "border-b border-[var(--line)]"
+          : "border-t border-[var(--line)]"
+      } ${compact ? "h-10" : "h-[28%]"}`}
+    >
+      <div className="space-y-0.5 overflow-hidden rounded bg-[var(--panel-2)]/60 p-0.5 ring-1 ring-[var(--line)]">
+        <div className="px-0.5 text-[7px] font-semibold uppercase tracking-wide text-[var(--muted)]">
+          图类
+        </div>
+        {["威胁排序", "敌我落点", "方位"].map((label, i) => (
+          <div
+            key={label}
+            className={`truncate rounded px-1 py-0.5 text-[7px] ${
+              i === 0
+                ? "bg-[var(--accent)] font-semibold text-[var(--accent-fg)]"
+                : "bg-[var(--panel)] text-[var(--ink)] ring-1 ring-[var(--line)]"
+            }`}
+          >
+            {label}
+          </div>
+        ))}
+      </div>
+      <div className="min-h-0 overflow-hidden rounded bg-[var(--panel-2)]/40 p-0.5 ring-1 ring-[var(--line)]">
+        <div className="mb-0.5 truncate px-0.5 text-[7px] font-semibold text-[var(--ink)]">
+          威胁排序
+        </div>
+        <div className="h-[calc(100%-10px)] rounded-sm bg-[var(--panel-3)]" />
+      </div>
+    </div>
+  );
+
   return (
     <div className={`${shell} relative flex flex-col bg-[var(--panel)]`}>
       {title}
       {showNarr && narrTop ? narrativeBar : null}
+      {chartNavTop ? chartNavBand : null}
       <div
         className={`relative grid min-h-0 flex-1 overflow-hidden ${
-          matrix || (wideRail && balancedTop) ? "" : "border-b border-[var(--line)]"
+          matrix || (wideRail && balancedTop) || chartNavTop
+            ? ""
+            : "border-b border-[var(--line)]"
         } ${
           wideRail
-            ? "grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)]"
+            ? balancedMapRight
+              ? "grid-cols-[minmax(0,0.9fr)_minmax(0,1fr)]"
+              : "grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)]"
             : matrix && mxSplit
               ? mxSplit.axis === "lr"
                 ? mxSplit.mapFirst
@@ -724,7 +937,9 @@ export function SystemLayoutPreview({
                 : mxSplit.mapFirst
                   ? "grid-rows-[minmax(0,1fr)_minmax(0,0.26fr)]"
                   : "grid-rows-[minmax(0,0.26fr)_minmax(0,1fr)]"
-              : "grid-cols-[minmax(0,1fr)_minmax(0,0.38fr)]"
+              : chartNav
+                ? "grid-cols-[minmax(0,1fr)_minmax(0,0.48fr)]"
+                : "grid-cols-[minmax(0,1fr)_minmax(0,0.38fr)]"
         }`}
       >
         {matrix && mxSplit ? (
@@ -740,12 +955,24 @@ export function SystemLayoutPreview({
             </>
           )
         ) : (
-          <>
-            <div className="relative min-h-0 border-r border-[var(--line)]">
-              {mapFill}
-            </div>
-            {wideRail ? (
-              <div className="flex min-h-0 flex-col overflow-hidden">
+          (() => {
+            const mapPane = (
+              <div
+                className={`relative min-h-0 ${
+                  balancedMapRight
+                    ? "border-l border-[var(--line)]"
+                    : "border-r border-[var(--line)]"
+                }`}
+              >
+                {mapFill}
+              </div>
+            );
+            const railWide = wideRail ? (
+              <div
+                className={`flex min-h-0 flex-col overflow-hidden ${
+                  balancedMapRight ? "border-r border-[var(--line)]" : ""
+                }`}
+              >
                 <div className="min-h-0 flex-[1.1] overflow-hidden border-b border-[var(--line)]">
                   {rail}
                 </div>
@@ -755,42 +982,25 @@ export function SystemLayoutPreview({
               </div>
             ) : (
               rail
-            )}
-          </>
+            );
+            return balancedMapRight ? (
+              <>
+                {railWide}
+                {mapPane}
+              </>
+            ) : (
+              <>
+                {mapPane}
+                {railWide}
+              </>
+            );
+          })()
         )}
       </div>
       {showNarr && !narrTop ? (
         narrativeBar
-      ) : matrix || wideRail ? null : chartNav ? (
-        <div
-          className={`grid shrink-0 grid-cols-[0.28fr_minmax(0,1fr)] gap-0.5 overflow-hidden border-t border-[var(--line)] p-0.5 ${
-            compact ? "h-12" : "h-[32%]"
-          }`}
-        >
-          <div className="space-y-0.5 overflow-hidden rounded bg-[var(--panel-2)]/60 p-0.5 ring-1 ring-[var(--line)]">
-            <div className="px-0.5 text-[7px] font-semibold uppercase tracking-wide text-[var(--muted)]">
-              图类
-            </div>
-            {["威胁排序", "敌我落点", "方位"].map((label, i) => (
-              <div
-                key={label}
-                className={`truncate rounded px-1 py-0.5 text-[7px] ${
-                  i === 0
-                    ? "bg-[var(--accent)] font-semibold text-[var(--accent-fg)]"
-                    : "bg-[var(--panel)] text-[var(--ink)] ring-1 ring-[var(--line)]"
-                }`}
-              >
-                {label}
-              </div>
-            ))}
-          </div>
-          <div className="min-h-0 overflow-hidden rounded bg-[var(--panel-2)]/40 p-0.5 ring-1 ring-[var(--line)]">
-            <div className="mb-0.5 truncate px-0.5 text-[7px] font-semibold text-[var(--ink)]">
-              威胁排序
-            </div>
-            <div className="h-[calc(100%-10px)] rounded-sm bg-[var(--panel-3)]" />
-          </div>
-        </div>
+      ) : matrix || wideRail || chartNavTop ? null : chartNav ? (
+        chartNavBand
       ) : (
         <div
           className={`shrink-0 overflow-hidden ${compact ? "h-10" : "h-[28%]"}`}

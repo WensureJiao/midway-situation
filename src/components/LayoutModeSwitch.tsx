@@ -3,22 +3,35 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
+  AB_BALANCED_MAP_SIDE_OPTIONS,
+  AB_BALANCED_NARR_OPTIONS,
+  AB_CHART_NAV_VARIANT_OPTIONS,
   AB_OVERVIEW_VARIANT_OPTIONS,
   AB_SHELL_OPTIONS,
   LAYOUT_FAMILIES,
   LAYOUT_TEMPLATES,
   MATRIX_SPATIAL_IDS,
   MATRIX_SPATIAL_META,
-  abBalancedNarrativeOf,
+  abBalancedCompose,
+  abChartNavCompose,
+  abChartNavVariantOf,
   abCompareCompose,
+  abLibraryVariantLabel,
   abMatrixInnerOf,
   abOverviewVariantOf,
   abShellKindOf,
   abSpaceVariantOf,
+  balancedCompose,
+  balancedMapSideOf,
+  balancedNarrativeOf,
+  balancedVariantLabel,
   layoutFamilyOf,
   matrixCompose,
   matrixNarrativeOf,
   matrixSpatialOf,
+  type AbBalancedMapSide,
+  type AbBalancedNarr,
+  type AbChartNavVariant,
   type AbOverviewVariant,
   type AbShellKind,
   type AbSpaceVariant,
@@ -129,14 +142,24 @@ export function LayoutModeSwitch({
 
   const hasVariants = family.variants.length > 1;
   const isMatrixFamily = family.id === "chart_matrix";
+  const isBalancedFamily = family.id === "map_balanced";
   const isAbFamily = family.id === "ab_compare";
   const abKind = isAbFamily ? abShellKindOf(value) : ("overview" as AbShellKind);
   const abOverviewVariant = isAbFamily
     ? abOverviewVariantOf(value)
     : ("default" as AbOverviewVariant);
-  const abBalancedNarr = isAbFamily
-    ? abBalancedNarrativeOf(value)
-    : ("bottom" as MatrixNarrative);
+  const abChartNavVariant = isAbFamily
+    ? abChartNavVariantOf(value)
+    : ("bottom" as AbChartNavVariant);
+  /** 并重族 或 A/B·并重：共用方位×结论组合 */
+  const showBalancedCombo =
+    isBalancedFamily || (isAbFamily && abKind === "balanced");
+  const balancedSide = showBalancedCombo
+    ? balancedMapSideOf(value)
+    : ("left" as AbBalancedMapSide);
+  const balancedNarr = showBalancedCombo
+    ? balancedNarrativeOf(value)
+    : ("bottom" as AbBalancedNarr);
   const abSpaceVariant = isAbFamily
     ? abSpaceVariantOf(value)
     : ("default" as AbSpaceVariant);
@@ -177,8 +200,11 @@ export function LayoutModeSwitch({
             ?.label ?? "默认";
         return ov === "默认" ? shell : `${shell} · ${ov}`;
       }
+      if (abKind === "chart_nav") {
+        return `${shell} · ${abLibraryVariantLabel(value)}`;
+      }
       if (abKind === "balanced") {
-        return `${shell} · ${abBalancedNarr === "top" ? "顶结" : "底结"}`;
+        return `${shell} · ${balancedVariantLabel(value)}`;
       }
       if (abKind === "space") {
         return `${shell} · ${abSpaceVariant === "float" ? "浮图" : "默认"}`;
@@ -190,17 +216,19 @@ export function LayoutModeSwitch({
       }
       return shell;
     }
+    if (isBalancedFamily) return balancedVariantLabel(value);
     return (
       family.variants.find((v) => v.id === value)?.label ??
       LAYOUT_TEMPLATES[value].shortLabel
     );
   }, [
-    abBalancedNarr,
+    abChartNavVariant,
     abKind,
     abOverviewVariant,
     abSpaceVariant,
     family.variants,
     isAbFamily,
+    isBalancedFamily,
     isMatrixFamily,
     matrixNarrative,
     matrixSpatial,
@@ -253,11 +281,82 @@ export function LayoutModeSwitch({
     onChange(abCompareCompose({ kind }));
   };
 
-  const pickAbBalancedNarrative = (narrative: MatrixNarrative) => {
-    onChange(
-      abCompareCompose({ kind: "balanced", balancedNarrative: narrative }),
-    );
+  const pickBalancedSide = (side: AbBalancedMapSide) => {
+    if (isAbFamily) {
+      onChange(abBalancedCompose(side, balancedNarr));
+      return;
+    }
+    onChange(balancedCompose(side, balancedNarr));
   };
+
+  const pickBalancedNarrative = (narrative: AbBalancedNarr) => {
+    if (isAbFamily) {
+      onChange(abBalancedCompose(balancedSide, narrative));
+      return;
+    }
+    onChange(balancedCompose(balancedSide, narrative));
+  };
+
+  const balancedComboToggles = (
+    <>
+      <div className="flex items-center gap-1">
+        <span className="text-[10px] text-[var(--muted)]">方位</span>
+        <div className="flex rounded text-[11px] ring-1 ring-[var(--line)]">
+          {AB_BALANCED_MAP_SIDE_OPTIONS.map((opt, i) => {
+            const round =
+              i === 0
+                ? "rounded-l"
+                : i === AB_BALANCED_MAP_SIDE_OPTIONS.length - 1
+                  ? "rounded-r"
+                  : "";
+            const on = opt.value === balancedSide;
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                className={`px-2 py-0.5 ${round} ${
+                  on
+                    ? "bg-[var(--panel-3)] font-semibold text-[var(--ink)]"
+                    : "bg-[var(--panel-2)] text-[var(--muted)]"
+                }`}
+                onClick={() => pickBalancedSide(opt.value)}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+      <div className="flex items-center gap-1">
+        <span className="text-[10px] text-[var(--muted)]">结论</span>
+        <div className="flex rounded text-[11px] ring-1 ring-[var(--line)]">
+          {AB_BALANCED_NARR_OPTIONS.map((opt, i) => {
+            const round =
+              i === 0
+                ? "rounded-l"
+                : i === AB_BALANCED_NARR_OPTIONS.length - 1
+                  ? "rounded-r"
+                  : "";
+            const on = opt.value === balancedNarr;
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                className={`px-2 py-0.5 ${round} ${
+                  on
+                    ? "bg-[var(--panel-3)] font-semibold text-[var(--ink)]"
+                    : "bg-[var(--panel-2)] text-[var(--muted)]"
+                }`}
+                onClick={() => pickBalancedNarrative(opt.value)}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </>
+  );
 
   const pickAbSpaceVariant = (variant: AbSpaceVariant) => {
     onChange(abCompareCompose({ kind: "space", spaceVariant: variant }));
@@ -267,6 +366,10 @@ export function LayoutModeSwitch({
     onChange(
       abCompareCompose({ kind: "overview", overviewVariant: variant }),
     );
+  };
+
+  const pickAbChartNavVariant = (variant: AbChartNavVariant) => {
+    onChange(abChartNavCompose(variant));
   };
 
   const narrToggle = (
@@ -438,9 +541,37 @@ export function LayoutModeSwitch({
               </div>
             </div>
           ) : null}
-          {abKind === "balanced"
-            ? narrToggle(abBalancedNarr, pickAbBalancedNarrative)
-            : null}
+          {abKind === "chart_nav" ? (
+            <div className="flex items-center gap-1">
+              <span className="text-[10px] text-[var(--muted)]">子布局</span>
+              <div className="flex rounded text-[11px] ring-1 ring-[var(--line)]">
+                {AB_CHART_NAV_VARIANT_OPTIONS.map((opt, i) => {
+                  const round =
+                    i === 0
+                      ? "rounded-l"
+                      : i === AB_CHART_NAV_VARIANT_OPTIONS.length - 1
+                        ? "rounded-r"
+                        : "";
+                  const on = opt.value === abChartNavVariant;
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      className={`px-2 py-0.5 ${round} ${
+                        on
+                          ? "bg-[var(--panel-3)] font-semibold text-[var(--ink)]"
+                          : "bg-[var(--panel-2)] text-[var(--muted)]"
+                      }`}
+                      onClick={() => pickAbChartNavVariant(opt.value)}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ) : null}
+          {abKind === "balanced" ? balancedComboToggles : null}
           {abKind === "space" ? (
             <div className="flex items-center gap-1">
               <span className="text-[10px] text-[var(--muted)]">子布局</span>
@@ -478,6 +609,8 @@ export function LayoutModeSwitch({
             </>
           ) : null}
         </>
+      ) : isBalancedFamily ? (
+        balancedComboToggles
       ) : hasVariants ? (
         <div className="flex items-center gap-1">
           <span className="text-[10px] text-[var(--muted)]">子布局</span>

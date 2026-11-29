@@ -730,10 +730,38 @@ export function SpatialStudyPanel({
   const overlay = layout.chrome === "overlay";
   const evidenceFirst = layout.chrome === "evidence";
   const balanced =
-    layout.id === "map_balanced" || layout.id === "map_balanced_top";
+    layout.id === "map_balanced" ||
+    layout.id === "map_balanced_top" ||
+    layout.id === "map_balanced_core" ||
+    layout.id === "map_balanced_right" ||
+    layout.id === "map_balanced_top_right" ||
+    layout.id === "map_balanced_core_right" ||
+    layout.id === "map_balanced_map_top" ||
+    layout.id === "map_balanced_top_map_top" ||
+    layout.id === "map_balanced_core_map_top";
+  const balancedCore =
+    layout.id === "map_balanced_core" ||
+    layout.id === "map_balanced_core_right" ||
+    layout.id === "map_balanced_core_map_top";
+  const balancedMapRight =
+    layout.id === "map_balanced_right" ||
+    layout.id === "map_balanced_top_right" ||
+    layout.id === "map_balanced_core_right";
+  const balancedMapTop =
+    layout.id === "map_balanced_map_top" ||
+    layout.id === "map_balanced_top_map_top" ||
+    layout.id === "map_balanced_core_map_top";
   const matrixSplit = matrixSplitOf(layout.id);
   const matrix = isMatrixLayout(layout.id);
-  const chartNav = layout.id === "chart_nav";
+  const chartNav =
+    layout.id === "chart_nav" ||
+    layout.id === "chart_nav_top" ||
+    layout.id === "chart_nav_left" ||
+    layout.id === "chart_nav_right";
+  const chartNavTop = layout.id === "chart_nav_top";
+  const chartNavLeft = layout.id === "chart_nav_left";
+  const chartNavRight = layout.id === "chart_nav_right";
+  const chartNavColumn = chartNavLeft || chartNavRight;
   /** 总览列图：CORE/地图叠一侧，图卡竖列另一侧 */
   const overviewStack =
     layout.id === "map_dominant_stack" ||
@@ -1337,7 +1365,13 @@ export function SpatialStudyPanel({
 
   const chartNavBody =
     chartNavGroups.length > 0 ? (
-      <div className="grid h-full min-h-0 grid-cols-[minmax(112px,22%)_minmax(0,1fr)] gap-1.5 overflow-hidden">
+      <div
+        className={`grid h-full min-h-0 gap-1.5 overflow-hidden ${
+          chartNavColumn
+            ? "grid-rows-[minmax(140px,32%)_minmax(0,1fr)]"
+            : "grid-cols-[minmax(112px,22%)_minmax(0,1fr)]"
+        }`}
+      >
         <nav className="flex min-h-0 flex-col overflow-hidden rounded-md bg-[var(--panel-2)]/50 ring-1 ring-[var(--line)]">
           <div className="shrink-0 border-b border-[var(--line)] px-1.5 py-1 text-[9px] font-semibold uppercase tracking-[0.1em] text-[var(--muted)]">
             图类 · {chartNavGroups.length}
@@ -1382,27 +1416,45 @@ export function SpatialStudyPanel({
                   {activeNavGroup.charts.length} 张
                 </span>
               </div>
-              <div
-                className={`grid min-h-0 flex-1 gap-1.5 overflow-hidden ${
-                  activeNavGroup.charts.length > 1
-                    ? "grid-cols-2"
-                    : "grid-cols-1"
-                }`}
-              >
-                {activeNavGroup.charts.map((chart) => (
-                  <SideChartCard
-                    key={chart.id}
-                    chart={chart}
-                    variant="board"
-                    active={activeChartId === chart.id}
-                    onSelectName={(name) => locateFromName(name, chart.id)}
-                  />
-                ))}
-              </div>
+              {chartNavColumn ? (
+                <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto overflow-x-hidden pr-0.5">
+                  {activeNavGroup.charts.map((chart) => (
+                    <div
+                      key={chart.id}
+                      className="h-[min(280px,52%)] min-h-[210px] shrink-0"
+                    >
+                      <SideChartCard
+                        chart={chart}
+                        variant="board"
+                        active={activeChartId === chart.id}
+                        onSelectName={(name) => locateFromName(name, chart.id)}
+                      />
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div
+                  className={`grid min-h-0 flex-1 gap-1.5 overflow-hidden ${
+                    activeNavGroup.charts.length > 1
+                      ? "grid-cols-2"
+                      : "grid-cols-1"
+                  }`}
+                >
+                  {activeNavGroup.charts.map((chart) => (
+                    <SideChartCard
+                      key={chart.id}
+                      chart={chart}
+                      variant="board"
+                      active={activeChartId === chart.id}
+                      onSelectName={(name) => locateFromName(name, chart.id)}
+                    />
+                  ))}
+                </div>
+              )}
             </>
           ) : (
             <p className="flex h-full items-center justify-center text-[11px] text-[var(--muted)]">
-              选择左侧图类
+              {chartNavColumn ? "选择上方图类" : "选择左侧图类"}
             </p>
           )}
         </div>
@@ -1947,6 +1999,42 @@ export function SpatialStudyPanel({
     </div>
   );
 
+  /** 轨内结论：图类 / 并重·排下 均贴 PRIORITY 下 */
+  const railConclusionBlock = (
+    placeholder: string,
+    opts?: { tall?: boolean },
+  ) => (
+    <div
+      className={`shrink-0 border-t-2 border-[var(--accent)] bg-[var(--panel-2)]/55 px-2 py-2.5 ${
+        opts?.tall
+          ? "min-h-[12.5rem] basis-[42%] overflow-auto"
+          : "min-h-[7.5rem]"
+      }`}
+    >
+      <div className="mb-1.5 flex items-center gap-1">
+        <span className="rounded bg-[var(--accent)] px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-[var(--accent-fg)]">
+          结论
+        </span>
+      </div>
+      <p
+        className={`text-[12px] font-medium leading-relaxed text-[var(--ink)] ${
+          opts?.tall ? "line-clamp-[10]" : "line-clamp-6"
+        }`}
+      >
+        {spec.narrative?.trim() || placeholder}
+      </p>
+    </div>
+  );
+
+  const chartNavRailConclusion = railConclusionBlock(
+    "（图类壳：CORE/PRIORITY 下结论；配合选图细看）",
+    { tall: chartNavColumn },
+  );
+
+  const balancedCoreConclusion = railConclusionBlock(
+    "（并重·排下：结论贴 PRIORITY/排序下方；再接图卡）",
+  );
+
   // split：总览两翼 = 左CORE / 中地图 / 右PRIORITY / 底图卡
   if (overviewWings) {
     return (
@@ -2033,6 +2121,111 @@ export function SpatialStudyPanel({
               {chartColOf(rightCharts, "右")}
             </aside>
           </div>
+        </div>
+      </section>
+    );
+  }
+
+  // 图类·左/右列：一侧图类/图卡 · 中态势图 · 另一侧 CORE/PRIORITY+结论（左右等宽）
+  if (chartNavColumn) {
+    const navPane = (
+      <aside
+        className={`flex min-h-0 flex-col overflow-hidden bg-[var(--panel-2)]/25 px-1.5 py-1 ${
+          chartNavRight
+            ? "border-l border-[var(--line)]"
+            : "border-r border-[var(--line)]"
+        }`}
+      >
+        {chartNavBody}
+      </aside>
+    );
+    const railPane = (
+      <aside
+        className={`flex min-h-0 flex-col overflow-hidden bg-[var(--panel-2)]/35 ${
+          chartNavRight
+            ? "border-r border-[var(--line)]"
+            : "border-l border-[var(--line)]"
+        }`}
+      >
+        <div className="flex min-h-0 flex-1 flex-col divide-y divide-[var(--line)] overflow-hidden">
+          {analysisBody}
+        </div>
+        {chartNavRailConclusion}
+      </aside>
+    );
+    return (
+      <section className="relative flex h-full min-h-0 min-w-0 max-w-full flex-1 flex-col overflow-hidden rounded-lg bg-[var(--panel)] ring-1 ring-[var(--line)]">
+        <div className="grid h-full min-h-full shrink-0 grid-rows-[auto_minmax(0,1fr)]">
+          <div className="relative z-[1100] flex shrink-0 flex-wrap items-baseline gap-x-2 gap-y-0.5 border-b border-[var(--line)] px-3 py-1">
+            {titleBar}
+            <span className="rounded bg-[var(--panel-3)] px-1.5 py-px text-[9px] font-medium text-[var(--muted)]">
+              {layout.shortLabel}
+            </span>
+          </div>
+          <div className="grid min-h-0 grid-cols-[minmax(160px,22%)_minmax(0,1fr)_minmax(160px,22%)] overflow-hidden">
+            {chartNavRight ? (
+              <>
+                {railPane}
+                <div className="map-shell relative min-h-0 overflow-hidden">
+                  {mapEl}
+                </div>
+                {navPane}
+              </>
+            ) : (
+              <>
+                {navPane}
+                <div className="map-shell relative min-h-0 overflow-hidden">
+                  {mapEl}
+                </div>
+                {railPane}
+              </>
+            )}
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  // 并重·上图：上态势图 · 下左核心/排序(+排下结论) · 下右证据图卡
+  if (balancedMapTop) {
+    return (
+      <section className="relative flex h-full min-h-0 min-w-0 max-w-full flex-1 flex-col overflow-hidden rounded-lg bg-[var(--panel)] ring-1 ring-[var(--line)]">
+        <div
+          className={`grid h-full min-h-full shrink-0 ${
+            showNarrative
+              ? narrativeTop
+                ? "grid-rows-[auto_auto_minmax(0,1fr)_minmax(200px,38%)]"
+                : "grid-rows-[auto_minmax(0,1fr)_minmax(200px,38%)_auto]"
+              : "grid-rows-[auto_minmax(0,1fr)_minmax(220px,40%)]"
+          }`}
+        >
+          <div className="relative z-[1100] flex shrink-0 flex-wrap items-baseline gap-x-2 gap-y-0.5 border-b border-[var(--line)] px-3 py-1">
+            {titleBar}
+            <span className="rounded bg-[var(--panel-3)] px-1.5 py-px text-[9px] font-medium text-[var(--muted)]">
+              {layout.shortLabel}
+            </span>
+          </div>
+          {showNarrative && narrativeTop ? narrativeStrip : null}
+          <div className="map-shell relative min-h-0 overflow-hidden border-b border-[var(--line)]">
+            {mapEl}
+          </div>
+          <div className="grid min-h-0 grid-cols-[minmax(200px,38%)_minmax(0,1fr)] overflow-hidden">
+            <aside className="flex min-h-0 flex-col divide-y divide-[var(--line)] overflow-hidden border-r border-[var(--line)] bg-[var(--panel-2)]/35">
+              {balancedCore ? (
+                <>
+                  {coreBlock}
+                  {priorityBlock}
+                  {balancedCoreConclusion}
+                </>
+              ) : (
+                analysisBody
+              )}
+            </aside>
+            <aside className="flex min-h-0 min-w-0 flex-col overflow-hidden bg-[var(--panel-2)]/25 px-1.5 py-1">
+              {evidenceBody}
+            </aside>
+          </div>
+          {showNarrative && narrativeBottom ? narrativeStrip : null}
         </div>
       </section>
     );
@@ -2125,13 +2318,15 @@ export function SpatialStudyPanel({
             ? narrativeTop
               ? "grid-rows-[auto_auto_minmax(0,1fr)]"
               : "grid-rows-[auto_minmax(0,1fr)_auto]"
-            : matrix
+            : matrix || balancedCore
               ? "grid-rows-[auto_minmax(0,1fr)]"
-              : chartNav
-                ? "grid-rows-[auto_minmax(0,1fr)_minmax(200px,38%)]"
-                : taskFocus === "intent"
-                  ? "grid-rows-[auto_minmax(0,1fr)_minmax(168px,28%)]"
-                  : "grid-rows-[auto_minmax(0,1fr)_minmax(228px,40%)]"
+              : chartNavTop
+                ? "grid-rows-[auto_minmax(156px,30%)_minmax(0,1fr)]"
+                : chartNav
+                  ? "grid-rows-[auto_minmax(0,1fr)_minmax(156px,30%)]"
+                  : taskFocus === "intent"
+                    ? "grid-rows-[auto_minmax(0,1fr)_minmax(168px,28%)]"
+                    : "grid-rows-[auto_minmax(0,1fr)_minmax(228px,40%)]"
         }`}
       >
         <div className="relative z-[1100] flex shrink-0 flex-wrap items-baseline gap-x-2 gap-y-0.5 border-b border-[var(--line)] px-3 py-1">
@@ -2145,12 +2340,20 @@ export function SpatialStudyPanel({
 
         {showNarrative && narrativeTop ? narrativeStrip : null}
 
+        {chartNavTop ? (
+          <div className="flex min-h-0 min-w-0 flex-col overflow-hidden border-b border-[var(--line)] px-2 pb-1 pt-1">
+            {evidenceBody}
+          </div>
+        ) : null}
+
         <div
           className={`grid min-h-0 overflow-hidden ${
-            balanced || matrix ? "" : "border-b border-[var(--line)]"
+            balanced || matrix || chartNavTop ? "" : "border-b border-[var(--line)]"
           } ${
             balanced
-              ? "grid-cols-[minmax(0,1fr)_minmax(300px,44%)]"
+              ? balancedMapRight
+                ? "grid-cols-[minmax(300px,44%)_minmax(0,1fr)]"
+                : "grid-cols-[minmax(0,1fr)_minmax(300px,44%)]"
               : matrixSplit
                 ? matrixSplit.axis === "lr"
                   ? matrixSplit.mapFirst
@@ -2159,7 +2362,9 @@ export function SpatialStudyPanel({
                   : matrixSplit.mapFirst
                     ? "grid-rows-[minmax(0,1fr)_minmax(108px,22%)]"
                     : "grid-rows-[minmax(108px,22%)_minmax(0,1fr)]"
-                : "grid-cols-[minmax(0,1fr)_minmax(168px,210px)]"
+                : chartNav
+                  ? "grid-cols-[minmax(0,1fr)_minmax(220px,32%)]"
+                  : "grid-cols-[minmax(0,1fr)_minmax(168px,210px)]"
           }`}
         >
           {(() => {
@@ -2170,7 +2375,9 @@ export function SpatialStudyPanel({
                   : "border-t border-[var(--line)]"
                 : matrixSplit && !matrixSplit.mapFirst
                   ? "border-l border-[var(--line)]"
-                  : "border-r border-[var(--line)]";
+                  : balancedMapRight
+                    ? "border-l border-[var(--line)]"
+                    : "border-r border-[var(--line)]";
             const mapPane = (
               <div
                 className={`map-shell relative min-h-0 overflow-hidden ${mapBorder}`}
@@ -2180,13 +2387,32 @@ export function SpatialStudyPanel({
               </div>
             );
             const railPane = balanced ? (
-              <aside className="flex min-h-0 flex-col overflow-hidden bg-[var(--panel-2)]/35">
+              <aside
+                className={`flex min-h-0 flex-col overflow-hidden bg-[var(--panel-2)]/35 ${
+                  balancedMapRight ? "border-r border-[var(--line)]" : ""
+                }`}
+              >
                 <div className="flex min-h-0 flex-[1.05] flex-col divide-y divide-[var(--line)] overflow-hidden border-b border-[var(--line)]">
-                  {analysisBody}
+                  {balancedCore ? (
+                    <>
+                      {coreBlock}
+                      {priorityBlock}
+                      {balancedCoreConclusion}
+                    </>
+                  ) : (
+                    analysisBody
+                  )}
                 </div>
                 <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden px-1.5 py-1">
                   {evidenceBody}
                 </div>
+              </aside>
+            ) : chartNav ? (
+              <aside className="flex min-h-0 flex-col overflow-hidden bg-[var(--panel-2)]/35">
+                <div className="flex min-h-0 flex-1 flex-col divide-y divide-[var(--line)] overflow-hidden">
+                  {analysisBody}
+                </div>
+                {chartNavRailConclusion}
               </aside>
             ) : (
               <aside
@@ -2205,7 +2431,10 @@ export function SpatialStudyPanel({
                 {analysisBody}
               </aside>
             );
-            if (matrixSplit && !matrixSplit.mapFirst) {
+            if (
+              (matrixSplit && !matrixSplit.mapFirst) ||
+              balancedMapRight
+            ) {
               return (
                 <>
                   {railPane}
@@ -2224,7 +2453,7 @@ export function SpatialStudyPanel({
 
         {showNarrative && narrativeBottom ? (
           narrativeStrip
-        ) : matrix || balanced ? null : (
+        ) : matrix || balanced || chartNavTop ? null : (
           <div className="flex min-h-0 min-w-0 flex-col overflow-hidden px-2 pb-1 pt-1">
             {evidenceBody}
           </div>

@@ -26,7 +26,15 @@ import {
   type LayoutLibraryTreeFamily,
 } from "@/lib/layoutCatalog";
 import { SystemLayoutPreview } from "@/components/SystemLayoutPreview";
-import { abLibraryVariantLabel, matrixNarrativeOf } from "@/lib/layoutTemplates";
+import {
+  AB_BALANCED_NARR_OPTIONS,
+  AB_CHART_NAV_VARIANT_OPTIONS,
+  abChartNavVariantOf,
+  abLibraryVariantLabel,
+  balancedNarrativeOf,
+  balancedVariantLabel,
+  matrixNarrativeOf,
+} from "@/lib/layoutTemplates";
 import type { SliceIndexItem, SlicePack, TaskFocus } from "@/lib/types";
 import { ArrowLeftRight, ChevronDown, ChevronRight, Library, MapIcon } from "lucide-react";
 
@@ -36,13 +44,41 @@ function layoutLeafLabel(
   branchId: string | null,
 ): string {
   if (family.familyId === "ab_compare") {
+    if (branchId?.startsWith("ab-balanced-")) {
+      const narr = balancedNarrativeOf(entry.id);
+      return (
+        AB_BALANCED_NARR_OPTIONS.find((o) => o.value === narr)?.label ??
+        abLibraryVariantLabel(entry.id)
+      );
+    }
+    if (branchId === "ab-chart_nav") {
+      const v = abChartNavVariantOf(entry.id);
+      return (
+        AB_CHART_NAV_VARIANT_OPTIONS.find((o) => o.value === v)?.label ??
+        abLibraryVariantLabel(entry.id)
+      );
+    }
     return abLibraryVariantLabel(entry.id);
   }
   if (family.familyId === "chart_matrix" && entry.templateId) {
     return matrixNarrativeOf(entry.templateId) === "top" ? "顶结" : "底结";
   }
   if (family.familyId === "map_balanced") {
-    return entry.id.endsWith("_top") ? "顶结" : "底结";
+    if (branchId?.startsWith("bal-")) {
+      const narr = balancedNarrativeOf(entry.templateId ?? entry.id);
+      return (
+        AB_BALANCED_NARR_OPTIONS.find((o) => o.value === narr)?.label ??
+        balancedVariantLabel(entry.templateId ?? entry.id)
+      );
+    }
+    return balancedVariantLabel(entry.templateId ?? entry.id);
+  }
+  if (family.familyId === "chart_nav") {
+    const v = abChartNavVariantOf(entry.templateId ?? entry.id);
+    return (
+      AB_CHART_NAV_VARIANT_OPTIONS.find((o) => o.value === v)?.label ??
+      entry.variantLabel
+    );
   }
   if (family.familyId === "space_first") {
     return entry.id.includes("float") ? "浮图" : "默认";
